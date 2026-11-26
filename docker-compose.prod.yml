@@ -10,6 +10,9 @@ services:
   db:
     image: postgres:16
     restart: unless-stopped
+    # Memory ceiling, so a runaway here cannot take memory from the other sites on the server
+    # (about 60 MB in use on 2026-11-26).
+    mem_limit: ${DB_MEMORY_LIMIT:-1g}
     environment:
       POSTGRES_USER: hom
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -26,6 +29,9 @@ services:
     build: .
     image: heartovermoney-app
     restart: unless-stopped
+    # Memory ceiling, so a runaway here cannot take memory from the other sites on the server
+    # (about 400 MB in use on 2026-11-26).
+    mem_limit: ${APP_MEMORY_LIMIT:-1g}
     depends_on:
       db:
         condition: service_healthy
