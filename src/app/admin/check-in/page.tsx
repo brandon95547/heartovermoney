@@ -1,14 +1,15 @@
-// The door: staff scan a guest's QR (or type the card's code) to hand over their collector
-// card. Admins only.
+// The door: staff scan a guest's QR (or type its code) to let a ticket holder in, or to hand
+// over a collector card. Admins only.
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { checkInCard } from "@/app/actions/events";
+import { checkInCard, checkInTicket } from "@/app/actions/events";
 import { AdminTitle } from "@/components/admin-ui";
 import { Empty, Skeleton, buttonClass } from "@/components/ui";
 import { requireAdmin } from "@/lib/admin";
-import { CARD_DESIGNS } from "@/lib/cards";
+import { CardFace } from "@/components/card-face";
 import { eventDate } from "@/lib/format";
-import { getCheckIn } from "@/lib/queries";
+import { getCheckIn, getTicketCheckIn } from "@/lib/queries";
+import { TICKET_LABEL } from "@/lib/tickets";
 
 export const metadata: Metadata = { title: "Check-in" };
 
@@ -25,23 +26,44 @@ async function CheckIn({ searchParams }: { searchParams: PageProps<"/admin/check
   const sp = await searchParams;
   const code = typeof sp.code === "string" ? sp.code.slice(0, 40) : "";
   await requireAdmin(`/admin/check-in${code ? `?code=${encodeURIComponent(code)}` : ""}`);
-  const found = code ? await getCheckIn(code) : null;
+  const ticket = code ? await getTicketCheckIn(code) : null;
+  const found = code && !ticket ? await getCheckIn(code) : null;
   return (
     <div className="space-y-6">
       <form action="/admin/check-in" className="flex gap-3">
-        <input name="code" defaultValue={code} placeholder="Card code, e.g. HOM-0001" aria-label="Card code" autoCapitalize="characters"
+        <input name="code" defaultValue={code} placeholder="Ticket or card code" aria-label="Ticket or card code" autoCapitalize="characters"
           className="h-12 min-w-0 flex-1 rounded-md bg-fog px-4 font-mono text-sm uppercase outline-none focus:ring-2 focus:ring-ink/20" />
         <button className={buttonClass("black")}>Find</button>
       </form>
-      {code && !found && <Empty>No registered card has the code {code.toUpperCase()}.</Empty>}
+      {code && !found && !ticket && <Empty>No ticket or registered card has the code {code.toUpperCase()}.</Empty>}
+      {ticket && (
+        <div className="space-y-4 rounded-md border border-line p-5">
+          <div className="text-sm">
+            <p className="text-xs font-bold uppercase tracking-widest text-vip">{TICKET_LABEL[ticket.kind]}{ticket.fromGiveaway ? " · giveaway" : ""}</p>
+            <p className="text-lg font-bold">{ticket.displayName}</p>
+            <p className="text-muted">@{ticket.username}</p>
+            <p className="font-mono text-xs">{ticket.code}</p>
+          </div>
+          <p className="text-sm">{ticket.eventTitle} · {ticket.cityName} · {eventDate(ticket.eventStartsAt)}</p>
+          {ticket.kind === "vip_early" && <p className="rounded bg-vip/10 px-3 py-2 text-sm font-semibold text-vip">VIP early entry: in before the doors open</p>}
+          {ticket.checkedInAt ? (
+            <p className="rounded bg-go/10 px-3 py-2 text-sm font-semibold text-go">Already in, at {ticket.checkedInAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })}</p>
+          ) : (
+            <form action={checkInTicket}>
+              <input type="hidden" name="code" value={ticket.code} />
+              <button className={buttonClass("black", "w-full")}>Let them in</button>
+            </form>
+          )}
+        </div>
+      )}
       {found && (
         <div className="space-y-4 rounded-md border border-line p-5">
           <div className="flex items-center gap-4">
-            <span className="flex aspect-[5/7] w-14 items-center justify-center rounded-md bg-ink text-2xl text-white" aria-hidden>{CARD_DESIGNS[found.design].face}</span>
+            <span className="w-14 shrink-0"><CardFace type={found.type} /></span>
             <div className="text-sm">
               <p className="text-lg font-bold">{found.displayName}</p>
               <p className="text-muted">@{found.username}</p>
-              <p className="font-mono text-xs">{found.code} · {CARD_DESIGNS[found.design].name}</p>
+              <p className="font-mono text-xs">{found.code} · {found.type.name}</p>
             </div>
           </div>
           <p className="text-sm">{found.eventTitle} · {found.cityName} · {eventDate(found.eventStartsAt)}</p>

@@ -32,7 +32,7 @@ async function Details({ params }: { params: PageProps<"/events/[slug]/details">
   if (!found) notFound();
   const { event, cityName } = found;
   const [score, sales, viewer] = await Promise.all([
-    getScoreboard(event.id, event.costCents, event.charityPercent),
+    getScoreboard(event),
     listEventSales(event.id),
     getUser(),
   ]);
@@ -72,6 +72,7 @@ async function Details({ params }: { params: PageProps<"/events/[slug]/details">
         <section className="space-y-2 px-5">
           <SectionLabel className="mb-3">Tonight&apos;s Scoreboard</SectionLabel>
           <Row className="bg-vip text-white" icon={<Heart className="size-4 fill-white" />} label={`Donated to @${event.charityName.replace(/\s+/g, "")}`} value={money(score.charity)} />
+          <p className="px-1 text-[11px] text-muted">{event.artCharityPercent}% of art sales and {event.auctionCharityPercent}% of auction sales go to {event.charityName}.</p>
           <Row className="bg-ink text-white" icon={<DollarSign className="size-4" />} label="Profit for the group" value={money(score.groupProfit)} />
           <Row className="bg-[#fdecea]" label="Total event cost" value={`-${money(score.costCents)}`} />
           <Row className="bg-[#e8f5e9]" label="Total event revenue" value={money(score.revenue)} />
@@ -80,7 +81,7 @@ async function Details({ params }: { params: PageProps<"/events/[slug]/details">
         <section className="px-5">
           <SectionLabel className="mb-2">Total revenue</SectionLabel>
           <dl className="space-y-1 text-sm">
-            {[["VIP tickets", score.tickets], ["Food + bev", score.food], ["Product sells", score.products], ["Art sells", score.art]].map(([l, v]) => (
+            {[["Tickets", score.tickets], ["Food + bev", score.food], ["Product sells", score.products], ["Art sells", score.art]].map(([l, v]) => (
               <div key={l as string} className="flex justify-between"><dt className="uppercase tracking-wide">{l}</dt><dd className="font-bold">{money(v as number)}</dd></div>
             ))}
           </dl>

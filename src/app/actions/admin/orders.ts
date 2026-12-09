@@ -2,9 +2,9 @@
 
 // Orders: handing them over or shipping them, and refunds (test mode records the refund; with
 // card payments it will go back through the payment provider). A refund takes the order off
-// the scoreboard, retires its numbered pieces (their numbers are never reused) and puts a
-// bought-outright auction lot back up.
-import { and, eq, isNull } from "drizzle-orm";
+// the scoreboard, retires its numbered pieces (their numbers are never reused), puts a
+// bought-outright auction lot back up, and cancels a ticket not yet used at the door.
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import type { AdminState } from "@/components/admin-form";
 import { AdminError, adminActor, audit } from "@/lib/admin";
@@ -40,6 +40,9 @@ export async function refundOrder(_: AdminState, form: FormData): Promise<AdminS
         .where(and(eq(s.orders.id, id), eq(s.orders.status, "paid"))).returning({ totalCents: s.orders.totalCents });
       if (!o) throw new AdminError("This order isn't paid, or was already refunded.");
       await tx.update(s.editions).set({ status: "void", statusNote: `Refunded: ${reason}` }).where(eq(s.editions.orderId, id));
+      const [used] = await tx.select({ id: s.tickets.id }).from(s.tickets).where(and(eq(s.tickets.orderId, id), isNotNull(s.tickets.checkedInAt))).limit(1);
+      if (used) throw new AdminError("This ticket was already used at the door.");
+      await tx.delete(s.tickets).where(eq(s.tickets.orderId, id));
       const lots = await tx.select({ lotId: s.orderItems.lotId }).from(s.orderItems).where(eq(s.orderItems.orderId, id));
       for (const { lotId } of lots) {
         if (lotId) await tx.update(s.lots).set({ status: "open", buyerId: null, soldCents: null }).where(eq(s.lots.id, lotId));

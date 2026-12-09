@@ -10,9 +10,11 @@ import { FileText, Plus } from "lucide-react";
 import { ArtImage } from "@/components/art-image";
 import { AutoRefresh, SwipeTo } from "@/components/event-client";
 import { SiteMenu, SiteMenuFallback } from "@/components/site-menu";
-import { PageHeader, ProgressBar, Skeleton } from "@/components/ui";
+import { PageHeader, ProgressBar, Skeleton, buttonClass } from "@/components/ui";
 import { getUser } from "@/lib/dal";
-import { getEvent, getScoreboard, listPhotos } from "@/lib/queries";
+import { money } from "@/lib/format";
+import { getEvent, getScoreboard, getTicket, listPhotos } from "@/lib/queries";
+import { ticketPrice } from "@/lib/tickets";
 import { EventHeading } from "./event-heading";
 
 export default function EventOverviewPage(props: PageProps<"/events/[slug]">) {
@@ -31,10 +33,12 @@ async function Overview({ params }: { params: PageProps<"/events/[slug]">["param
   const { event, cityName } = found;
   const [user, score, photos] = await Promise.all([
     getUser(),
-    getScoreboard(event.id, event.costCents, event.charityPercent),
+    getScoreboard(event),
     listPhotos(event.id),
   ]);
   const days = Math.max(0, Math.ceil((event.startsAt.getTime() - new Date().getTime()) / 86_400_000));
+  const ticket = user ? await getTicket(event.id, user.id) : null;
+  const price = ticketPrice(event.ticketSteps, event.startsAt);
 
   return (
     <SwipeTo href={`/events/${slug}/details`}>
@@ -68,6 +72,9 @@ async function Overview({ params }: { params: PageProps<"/events/[slug]">["param
             <div><dt className="sr-only">Committed</dt><dd className="font-bold">{score.committed}</dd><dd className="text-xs">committed</dd></div>
             <div><dt className="sr-only">Days to go</dt><dd className="font-bold">{days}</dd><dd className="text-xs">{days === 1 ? "day" : "days"} to go</dd></div>
           </dl>
+          <Link href={`/events/${slug}/tickets`} className={buttonClass(ticket ? "outline" : "black", "h-10 w-full text-xs")}>
+            {ticket ? "Your ticket" : `Tickets${price ? ` from ${money(Math.min(price.cents, event.vipEntryCents))}` : ""}`}
+          </Link>
           <p className="text-xs leading-relaxed">{event.description}</p>
           {event.documents.length > 0 && (
             <ul className="divide-y divide-paper overflow-hidden rounded-md bg-fog">

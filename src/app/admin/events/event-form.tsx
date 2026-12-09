@@ -2,6 +2,7 @@ import { saveEvent } from "@/app/actions/admin/events";
 import { AdminForm } from "@/components/admin-form";
 import { DateTimeField, MoneyField, SelectField, TextArea, TextField } from "@/components/admin-ui";
 import type { schema } from "@/db";
+import { formatSteps } from "@/lib/tickets";
 
 type Event = typeof schema.events.$inferSelect;
 
@@ -20,10 +21,18 @@ export function EventForm({ event, cities }: { event?: Event; cities: { id: stri
         <TextField label="Host" name="hostName" required maxLength={120} defaultValue={event?.hostName ?? "Heart Over Money"} />
       </div>
       <TextArea label="Description" name="description" required rows={4} defaultValue={event?.description} />
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <MoneyField label="Cost goal" name="cost" required cents={event?.costCents} />
         <TextField label="Charity" name="charityName" required maxLength={120} defaultValue={event?.charityName} />
-        <TextField label="Charity's share %" name="charityPercent" type="number" min={0} max={100} required defaultValue={event?.charityPercent ?? 50} />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <TextField label="Charity's share of art sales %" name="artCharityPercent" type="number" min={0} max={100} required defaultValue={event?.artCharityPercent ?? 50} />
+        <TextField label="Charity's share of auction sales %" name="auctionCharityPercent" type="number" min={0} max={100} required defaultValue={event?.auctionCharityPercent ?? 50} />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <TextArea label="Ticket prices" name="ticketSteps" rows={3} defaultValue={formatSteps(event?.ticketSteps ?? [{ daysOut: 90, cents: 2000 }, { daysOut: 60, cents: 3000 }, { daysOut: 30, cents: 6000 }])}
+          hint="General admission. One per line: days before the event | price. The price goes up on each day." />
+        <MoneyField label="VIP early entry" name="vipEntry" required cents={event?.vipEntryCents ?? 10000} hint="In before the doors open" />
       </div>
       <TextArea label="Sponsors" name="sponsors" rows={3} defaultValue={event?.sponsors.map((sp) => sp.name).join("\n")} hint="One per line" />
       <TextArea label="Documents" name="documents" rows={3} defaultValue={event?.documents.map((d) => `${d.name} | ${d.url}`).join("\n")}

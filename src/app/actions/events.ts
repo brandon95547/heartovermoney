@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
-import { CARD_DESIGNS, type CardDesign } from "@/lib/cards";
+import type { CardType } from "@/lib/cards";
 import { getUser } from "@/lib/dal";
 import { checkInQr } from "@/lib/check-in";
 import { parseHashtags } from "@/lib/hashtags";
@@ -17,12 +17,12 @@ export type EventActionState = { error?: string } | undefined;
 
 export type RegistrationState = {
   error?: string;
-  done?: { design: CardDesign; jokerChoice: "kept" | "gift_card" | null; ship: boolean; slug: string; code: string; qr: string };
+  done?: { type: CardType; jokerChoice: "kept" | "gift_card" | null; ship: boolean; slug: string; code: string; qr: string };
 } | undefined;
 
 const Registration = z.object({
   eventId: z.uuid(),
-  favorite: z.enum(["joker", "queen", "rabbit"]),
+  favorite: z.uuid(),
   tagline: z.string().trim().max(80),
   fulfillment: z.enum(["pickup", "ship"]),
   address: z.string().trim().max(300),
@@ -79,7 +79,9 @@ export async function registerForEvent(_: RegistrationState, form: FormData): Pr
   const { eventId, favorite, tagline, fulfillment, address } = parsed.data;
   const ship = fulfillment === "ship";
   if (ship && address.length < 10) return { error: "Enter the full shipping address." };
-  const jokerChoice = favorite === "joker" ? (await jokerTimer(eventId, user.id))?.choice ?? "kept" : null;
+  const [type] = await db.select().from(s.cardTypes).where(eq(s.cardTypes.id, favorite)).limit(1);
+  if (!type) return { error: "Pick a card first." };
+  const jokerChoice = type.isJoker ? (await jokerTimer(eventId, user.id))?.choice ?? "kept" : null;
 
   const [event] = await db.select({ slug: s.events.slug }).from(s.events).where(eq(s.events.id, eventId)).limit(1);
   if (!event) return { error: "That event no longer exists." };
@@ -90,10 +92,10 @@ export async function registerForEvent(_: RegistrationState, form: FormData): Pr
         .where(and(eq(s.registrations.eventId, eventId), eq(s.registrations.userId, user.id))).limit(1);
       if (taken) throw new RegistrationError("You're already registered for this event.");
       const [card] = await tx.select({ id: s.cards.id, code: s.cards.code }).from(s.cards)
-        .where(and(eq(s.cards.eventId, eventId), eq(s.cards.design, favorite),
+        .where(and(eq(s.cards.eventId, eventId), eq(s.cards.typeId, type.id),
           sql`not exists (select 1 from ${s.registrations} where ${s.registrations.cardId} = ${s.cards.id})`))
         .limit(1).for("update", { skipLocked: true });
-      if (!card) throw new RegistrationError(`The last ${CARD_DESIGNS[favorite].name} was just claimed. Go back and pick another card.`);
+      if (!card) throw new RegistrationError(`The last ${type.name} was just claimed. Go back and pick another card.`);
       code = card.code;
       await tx.insert(s.registrations).values({
         eventId, userId: user.id, cardId: card.id, jokerChoice, fulfillment, shipAddress: ship ? address : null,
@@ -108,7 +110,8 @@ export async function registerForEvent(_: RegistrationState, form: FormData): Pr
   }
   // No revalidation: it would re-render /events, which sends someone registered on to the
   // event before they see this result. The event's pages read fresh on every visit.
-  return { done: { design: favorite, jokerChoice, ship, slug: event.slug, code, qr: await checkInQr(code) } };
+  const { id, name, corner, face, image, isJoker } = type;
+  return { done: { type: { id, name, corner, face, image, isJoker }, jokerChoice, ship, slug: event.slug, code, qr: await checkInQr(code) } };
 }
 
 // Photo IDs come from the page; anything that isn't one is ignored rather than queried.
@@ -239,6 +242,16 @@ export async function checkInCard(form: FormData) {
   if (!card) return;
   await db.update(s.registrations).set({ checkedInAt: new Date() })
     .where(and(eq(s.registrations.cardId, card.id), isNull(s.registrations.checkedInAt)));
+  revalidatePath("/admin/check-in");
+  redirect(`/admin/check-in?code=${encodeURIComponent(code)}`);
+}
+
+// At the door: staff (admins) let a ticket holder in. A ticket is used once.
+export async function checkInTicket(form: FormData) {
+  const user = await getUser();
+  if (user?.role !== "admin") return;
+  const code = String(form.get("code") ?? "").trim().toUpperCase();
+  await db.update(s.tickets).set({ checkedInAt: new Date() }).where(and(eq(s.tickets.code, code), isNull(s.tickets.checkedInAt)));
   revalidatePath("/admin/check-in");
   redirect(`/admin/check-in?code=${encodeURIComponent(code)}`);
 }

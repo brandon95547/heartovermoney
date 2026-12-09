@@ -1,5 +1,5 @@
-// The QR code on a collector card's registration: staff scan it at the door, and it opens the
-// card on /admin/check-in, where they mark it handed over.
+// The QR code on a ticket or a collector card's registration: staff scan it at the door, and it
+// opens it on /admin/check-in, where they let the guest in or hand over the card.
 import "server-only";
 import QRCode from "qrcode";
 import { siteUrl } from "@/lib/site";

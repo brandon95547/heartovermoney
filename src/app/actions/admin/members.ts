@@ -2,14 +2,15 @@
 
 // Members: a role or membership changed by hand (a complimentary VIP, a correction), always
 // with a reason in the audit log, and emailing someone a password reset link.
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import type { AdminState } from "@/components/admin-form";
 import { AdminError, adminActor, audit } from "@/lib/admin";
 import { isUuid, text } from "@/lib/admin-forms";
 import { attempt, refreshSite } from "@/lib/admin-run";
 import { sendMail } from "@/lib/mail";
-import { CLUB_SEATS, TIERS, tierById } from "@/lib/membership";
+import { TIERS, tierById } from "@/lib/membership";
+import { seatProblem } from "@/lib/membership-seats";
 import { RESET_HOURS, hashToken, newResetToken } from "@/lib/password-reset";
 import { siteUrl } from "@/lib/site";
 
@@ -49,10 +50,8 @@ export async function setTier(_: AdminState, form: FormData): Promise<AdminState
     const reason = text(form, "reason", 300);
     if (value && !tier) throw new AdminError("Choose a membership.");
     if (!reason) throw new AdminError("Say why, for the record.");
-    if (tier?.club && !tierById(u.membershipTier)?.club) {
-      const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(s.users).where(inArray(s.users.membershipTier, TIERS.filter((t) => t.club).map((t) => t.id)));
-      if (n >= CLUB_SEATS) throw new AdminError(`All ${CLUB_SEATS} seats in the 700 Club are taken.`);
-    }
+    const full = tier && await seatProblem(tier.id, u.membershipTier);
+    if (full) throw new AdminError(full);
     await db.update(s.users).set({ membershipTier: tier?.id ?? null, membershipSince: tier ? (u.membershipSince ?? new Date()) : null }).where(eq(s.users.id, u.id));
     await audit(admin.id, `changed the membership (${tierById(u.membershipTier)?.name ?? "none"} → ${tier?.name ?? "none"}) of`, `@${u.username}`, reason);
     refreshSite();

@@ -60,6 +60,11 @@ export function DateTimeField({ label, name, value, required, hint }: { label: s
   return <TextField label={label} hint={hint ?? "Eastern time"} name={name} type="datetime-local" required={required} defaultValue={toEasternInput(value)} />;
 }
 
+// An account, by its username: an artist's, a seller's or a vendor's own.
+export function AccountField({ label = "Their account", name = "account", username }: { label?: string; name?: string; username?: string | null }) {
+  return <TextField label={label} name={name} maxLength={60} defaultValue={username ? `@${username}` : ""} placeholder="@username" hint="Their username on the site. Empty: none" />;
+}
+
 export function ImagesField({ label = "Add pictures", name = "images", multiple = true }: { label?: string; name?: string; multiple?: boolean }) {
   return (
     <Label label={label} hint="JPEG, PNG or WebP, up to 12 MB each">

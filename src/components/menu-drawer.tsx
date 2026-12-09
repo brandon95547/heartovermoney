@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { useRef } from "react";
 import { ChevronRight, Menu, X } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { VIP_FROM } from "@/lib/membership";
 
 export type MenuPerson = { displayName: string; tagline: string | null; isVip: boolean } | null;
 
@@ -74,7 +75,7 @@ export function MenuDrawer({ person, postsHref, tone = "light" }: { person: Menu
               </Link>
               {person.isVip
                 ? <p className="mt-3 rounded-md bg-vip/10 px-3 py-2 text-center text-sm text-vip">You&apos;re a VIP: the art is open to you.</p>
-                : <Link href="/membership" onClick={close} className="mt-3 block rounded-md bg-vip/10 px-3 py-2 text-center text-sm text-vip">Become a VIP from $25 a month</Link>}
+                : <Link href="/membership" onClick={close} className="mt-3 block rounded-md bg-vip/10 px-3 py-2 text-center text-sm text-vip">Become a VIP from {VIP_FROM} a month</Link>}
             </>
           ) : (
             <div className="grid grid-cols-2 gap-3">

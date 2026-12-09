@@ -1,9 +1,9 @@
 // Read queries for the admin panel. Server-only, and per request like the site's own.
 import "server-only";
 import { connection } from "next/server";
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { type AnyColumn, and, asc, desc, eq, getTableColumns, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { TIERS } from "@/lib/membership";
+import { CLUB_TIER_IDS } from "@/lib/membership";
 
 const count = sql<number>`count(*)::int`;
 
@@ -17,7 +17,7 @@ export async function dashboard() {
     db.select({ n: count }).from(s.contactMessages).where(isNull(s.contactMessages.handledAt)),
     db.select({ n: count }).from(s.photos).where(eq(s.photos.removedBy, "community")),
     db.select({ n: count }).from(s.users).where(sql`${s.users.membershipTier} is not null or ${s.users.role} in ('vip', 'admin')`),
-    db.select({ n: count }).from(s.users).where(inArray(s.users.membershipTier, TIERS.filter((t) => t.club).map((t) => t.id))),
+    db.select({ n: count }).from(s.users).where(inArray(s.users.membershipTier, CLUB_TIER_IDS)),
     db.select({
       id: s.events.id, slug: s.events.slug, title: s.events.title, startsAt: s.events.startsAt, cityName: s.cities.name,
       registered: sql<number>`(select count(*)::int from ${s.registrations} where ${s.registrations.eventId} = ${s.events.id})`,
@@ -79,6 +79,10 @@ export async function getAdminArtwork(id: string) {
   return row ?? null;
 }
 
+// The username of an account an admin linked (an artist's, a seller's, a vendor's).
+// (Its own alias, so the account's id never reads as the outer table's in a one-table select.)
+const usernameOf = (id: AnyColumn) => sql<string | null>`(select linked.username from users as linked where linked.id = ${id})`;
+
 export async function listAllArtists() {
   await connection();
   return db.select({
@@ -89,7 +93,7 @@ export async function listAllArtists() {
 
 export async function getAdminArtist(id: string) {
   await connection();
-  const [row] = await db.select().from(s.artists).where(eq(s.artists.id, id)).limit(1);
+  const [row] = await db.select({ ...getTableColumns(s.artists), username: usernameOf(s.artists.userId) }).from(s.artists).where(eq(s.artists.id, id)).limit(1);
   return row ?? null;
 }
 
@@ -161,19 +165,44 @@ export async function getAdminEvent(id: string) {
   await connection();
   const [event] = await db.select().from(s.events).where(eq(s.events.id, id)).limit(1);
   if (!event) return null;
-  const menu = await db.select().from(s.menuItems).where(eq(s.menuItems.eventId, id)).orderBy(asc(s.menuItems.category), asc(s.menuItems.name));
-  return { event, menu };
+  const [menu, vendors, tickets, giveaways] = await Promise.all([
+    // Each item with what it has sold (paid orders only).
+    db.select({
+      ...getTableColumns(s.menuItems),
+      sold: sql<number>`coalesce(sum(${s.orderItems.quantity}) filter (where ${s.orders.status} = 'paid'), 0)::int`,
+      revenue: sql<number>`coalesce(sum(${s.orderItems.quantity} * ${s.orderItems.unitPriceCents}) filter (where ${s.orders.status} = 'paid'), 0)::int`,
+    }).from(s.menuItems).leftJoin(s.orderItems, eq(s.orderItems.menuItemId, s.menuItems.id)).leftJoin(s.orders, eq(s.orders.id, s.orderItems.orderId))
+      .where(eq(s.menuItems.eventId, id)).groupBy(s.menuItems.id).orderBy(asc(s.menuItems.category), asc(s.menuItems.name)),
+    db.select({ id: s.vendors.id, name: s.vendors.name, username: usernameOf(s.vendors.userId) })
+      .from(s.vendors).where(eq(s.vendors.eventId, id)).orderBy(asc(s.vendors.name)),
+    db.select({ kind: s.tickets.kind, n: count, inside: sql<number>`count(${s.tickets.checkedInAt})::int` })
+      .from(s.tickets).where(eq(s.tickets.eventId, id)).groupBy(s.tickets.kind),
+    db.select({
+      id: s.giveaways.id, slug: s.giveaways.slug, partner: s.giveaways.partner, cap: s.giveaways.cap, claimed: sql<number>`count(${s.tickets.id})::int`,
+    }).from(s.giveaways).leftJoin(s.tickets, eq(s.tickets.giveawayId, s.giveaways.id))
+      .where(eq(s.giveaways.eventId, id)).groupBy(s.giveaways.id).orderBy(asc(s.giveaways.createdAt)),
+  ]);
+  return { event, menu, vendors, tickets, giveaways };
+}
+
+// Every card type, with how many cards of it are in the decks.
+export async function listCardTypes() {
+  await connection();
+  return db.select({
+    id: s.cardTypes.id, name: s.cardTypes.name, corner: s.cardTypes.corner, face: s.cardTypes.face, image: s.cardTypes.image, isJoker: s.cardTypes.isJoker,
+    cards: sql<number>`count(${s.cards.id})::int`,
+  }).from(s.cardTypes).leftJoin(s.cards, eq(s.cards.typeId, s.cardTypes.id)).groupBy(s.cardTypes.id).orderBy(asc(s.cardTypes.createdAt), asc(s.cardTypes.name));
 }
 
 // An event's deck: every card, who registered it, and where it stands.
 export async function listAdminCards(eventId: string) {
   await connection();
   return db.select({
-    id: s.cards.id, code: s.cards.code, design: s.cards.design,
+    id: s.cards.id, code: s.cards.code, typeId: s.cards.typeId, typeName: s.cardTypes.name,
     registrationId: s.registrations.id, fulfillment: s.registrations.fulfillment, shipAddress: s.registrations.shipAddress,
     checkedInAt: s.registrations.checkedInAt, shippedAt: s.registrations.shippedAt, jokerChoice: s.registrations.jokerChoice,
     username: s.users.username,
-  }).from(s.cards).leftJoin(s.registrations, eq(s.registrations.cardId, s.cards.id)).leftJoin(s.users, eq(s.users.id, s.registrations.userId))
+  }).from(s.cards).innerJoin(s.cardTypes, eq(s.cardTypes.id, s.cards.typeId)).leftJoin(s.registrations, eq(s.registrations.cardId, s.cards.id)).leftJoin(s.users, eq(s.users.id, s.registrations.userId))
     .where(eq(s.cards.eventId, eventId)).orderBy(asc(s.cards.code));
 }
 
@@ -199,7 +228,7 @@ export async function listMembers(filter: MemberFilter = "all", q = "") {
   await connection();
   const where = [];
   if (filter === "vip") where.push(sql`(${s.users.membershipTier} is not null or ${s.users.role} in ('vip', 'admin'))`);
-  if (filter === "club") where.push(inArray(s.users.membershipTier, TIERS.filter((t) => t.club).map((t) => t.id)));
+  if (filter === "club") where.push(inArray(s.users.membershipTier, CLUB_TIER_IDS));
   if (filter === "admin") where.push(eq(s.users.role, "admin"));
   if (q) {
     const like = `%${q.replace(/[%_]/g, "")}%`;
@@ -208,7 +237,6 @@ export async function listMembers(filter: MemberFilter = "all", q = "") {
   return db.select({
     id: s.users.id, username: s.users.username, displayName: s.users.displayName, email: s.users.email, role: s.users.role,
     tier: s.users.membershipTier, since: s.users.membershipSince, createdAt: s.users.createdAt,
-    pieces: sql<number>`(select count(*)::int from ${s.editions} where ${s.editions.ownerId} = ${s.users.id} and ${s.editions.status} = 'active')`,
   }).from(s.users).where(where.length ? and(...where) : undefined).orderBy(desc(s.users.createdAt)).limit(300);
 }
 
@@ -218,11 +246,10 @@ export async function getMember(id: string) {
   if (!u) return null;
   const [[orders], [pieces], [cards]] = await Promise.all([
     db.select({ n: count, total: sql<number>`coalesce(sum(${s.orders.totalCents}) filter (where ${s.orders.status} = 'paid'), 0)::int` }).from(s.orders).where(eq(s.orders.userId, id)),
-    db.select({ n: count, fine: sql<number>`count(*) filter (where ${s.artworks.kind} in ('print', 'founders_art'))::int` })
-      .from(s.editions).innerJoin(s.artworks, eq(s.artworks.id, s.editions.artworkId)).where(and(eq(s.editions.ownerId, id), eq(s.editions.status, "active"))),
+    db.select({ n: count }).from(s.editions).where(and(eq(s.editions.ownerId, id), eq(s.editions.status, "active"))),
     db.select({ n: count }).from(s.registrations).where(eq(s.registrations.userId, id)),
   ]);
-  return { user: u, orders: orders.n, spent: orders.total, pieces: pieces.n, finePieces: pieces.fine, cards: cards.n };
+  return { user: u, orders: orders.n, spent: orders.total, pieces: pieces.n, cards: cards.n };
 }
 
 export async function listAdminLots(eventId?: string) {
@@ -230,7 +257,7 @@ export async function listAdminLots(eventId?: string) {
   return db.select({
     id: s.lots.id, title: s.lots.title, maker: s.lots.maker, images: s.lots.images, status: s.lots.status, isArt: s.lots.isArt,
     buyNowCents: s.lots.buyNowCents, startingBidCents: s.lots.startingBidCents, auctionStartsAt: s.lots.auctionStartsAt, auctionEndsAt: s.lots.auctionEndsAt,
-    soldCents: s.lots.soldCents, eventTitle: s.events.title,
+    soldCents: s.lots.soldCents, listedAt: s.lots.listedAt, eventTitle: s.events.title,
     topBidCents: sql<number | null>`(select max(${s.bids.amountCents}) from ${s.bids} where ${s.bids.lotId} = ${s.lots.id})`,
     bidCount: sql<number>`(select count(*)::int from ${s.bids} where ${s.bids.lotId} = ${s.lots.id})`,
   }).from(s.lots).innerJoin(s.events, eq(s.events.id, s.lots.eventId))
@@ -239,7 +266,7 @@ export async function listAdminLots(eventId?: string) {
 
 export async function getAdminLot(id: string) {
   await connection();
-  const [lot] = await db.select({ lot: s.lots, buyer: s.users.username }).from(s.lots).leftJoin(s.users, eq(s.users.id, s.lots.buyerId)).where(eq(s.lots.id, id)).limit(1);
+  const [lot] = await db.select({ lot: s.lots, buyer: s.users.username, seller: usernameOf(s.lots.sellerId) }).from(s.lots).leftJoin(s.users, eq(s.users.id, s.lots.buyerId)).where(eq(s.lots.id, id)).limit(1);
   if (!lot) return null;
   const bids = await db.select({ id: s.bids.id, amountCents: s.bids.amountCents, createdAt: s.bids.createdAt, username: s.users.username })
     .from(s.bids).innerJoin(s.users, eq(s.users.id, s.bids.userId)).where(eq(s.bids.lotId, id)).orderBy(desc(s.bids.amountCents), asc(s.bids.createdAt));

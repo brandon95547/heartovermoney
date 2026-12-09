@@ -1,12 +1,13 @@
 // Development seed: sample artists, cities, artworks, an Art + Charity event with auction
-// lots, menu, photos and sales, onboarding cards, films, and demo accounts. Wipes the data first.
+// lots, food vendors and their menus, tickets and a partner giveaway, photos and sales, onboarding
+// cards, films, and demo accounts. Wipes the data first.
 //
 //   npm run db:seed
 //
 // Demo accounts, all with the password `heart-over-money` locally. On staging, SEED_PASSWORD
 // (in the server's .env) replaces it, so the public site doesn't use the one written here:
 //   admin@heartovermoney.test   admin
-//   vip@heartovermoney.test     VIP, 700 Club member
+//   vip@heartovermoney.test     VIP, 700 Club member, with a VIP early entry ticket
 //   member@heartovermoney.test  member
 // The event's three registered guests, with conversations in the Connections Messenger:
 //   sarah@example.test, dolly@example.test, bryan@example.test
@@ -53,7 +54,7 @@ const day = 86_400_000;
 async function main() {
   // Wipe in one statement so foreign keys don't care about the order.
   await db.execute(rawSql`truncate table photo_downvotes, photo_likes, photos, order_items, orders, cart_items, bids, lots,
-    menu_items, provenance, editions, artworks, follows, artists, messages, connections, registrations, joker_timers, cards, films, events, cities,
+    tickets, giveaways, menu_items, vendors, card_types, provenance, editions, artworks, follows, artists, messages, connections, registrations, joker_timers, cards, films, events, cities,
     password_resets, contact_messages, audit_log, site_content, users restart identity cascade`);
   fs.rmSync(PLACEHOLDERS, { recursive: true, force: true });
 
@@ -63,7 +64,7 @@ async function main() {
     ["vip@heartovermoney.test", "faithful_collector", "Grace Collector", "vip", "seven_hundred_club"],
     ["member@heartovermoney.test", "first_time_guest", "Sam Guest", "member", null],
     ["fred@example.test", "FredMack", "Fred Mack", "member", "supporter"],
-    ["dolly@example.test", "DizzyDolly", "Dolly Diaz", "vip", "city_builder"],
+    ["dolly@example.test", "DizzyDolly", "Dolly Diaz", "vip", "mission_sponsor"],
     ["jason@example.test", "JasonMackMiller", "Jason Miller", "member", null],
     ["monica@example.test", "MonicaBarkley", "Monica Barkley", "member", "mission_partner"],
     ["bryan@example.test", "BryanCho", "Bryan Cho", "vip", "seven_hundred_club"],
@@ -141,8 +142,8 @@ async function main() {
   const event = (await db.insert(s.events).values({
     slug: "charlotte-art-charity", title: "Art + Charity", cityId: c.charlotte.id,
     startsAt: new Date(Date.now() + 3 * day), venue: "Uptown Charlotte",
-    description: "An evening of worship, music and art. Every limited-edition piece sold tonight is recorded on the scoreboard, and the profit after the event's cost is shared with tonight's charity.",
-    costCents: 1_000_000, charityPercent: 50, charityName: "Charlotte Mission Partners", hostName: "Heart Over Money",
+    description: "An evening of worship, music and art. Every limited-edition piece and auction lot sold tonight is recorded on the scoreboard, and half of each sale goes to tonight's charity.",
+    costCents: 1_000_000, artCharityPercent: 50, auctionCharityPercent: 50, charityName: "Charlotte Mission Partners", hostName: "Heart Over Money",
     sponsors: [{ name: "Good News Shoes" }, { name: "Natural Fabric" }, { name: "JSF Artwork" }],
     documents: [
       { name: "Event plan.txt", url: "/documents/charlotte-event-plan.txt" },
@@ -150,7 +151,7 @@ async function main() {
     ],
     terms: [
       "This is a public event contract: every ticket, plate, product and piece of art sold for the event is counted on the scoreboard as it happens.",
-      "The event's cost is covered first. Half of everything raised after the cost goes to Charlotte Mission Partners; the rest sends the mission to the next city.",
+      "Half of every art sale and every auction sale goes to Charlotte Mission Partners. The rest covers the event's cost and sends the mission to the next city.",
       "Limited-edition art is for VIP members. Each piece is numbered, never reprinted in its size or format, and comes with a certificate of authenticity.",
       "Collector cards are claimed at the door with the code in My Cards, or mailed to the address given when registering.",
     ].join("\n"),
@@ -180,6 +181,7 @@ async function main() {
       description: "One pair, painted by hand for this night. Size chosen with the winner.",
       images: product("lot-shoes"),
       quantityLabel: "1 pair", retailValueCents: 60000, buyNowCents: 45000, startingBidCents: 20000, isArt: false,
+      listedAt: new Date(Date.now() + 1 * day), // scheduled: on the site from tomorrow
       auctionStartsAt: new Date(eventStart.getTime() + 60 * 60_000), auctionEndsAt: new Date(eventStart.getTime() + 2 * 60 * 60_000) },
   ]).returning();
   await db.insert(s.bids).values([
@@ -188,20 +190,34 @@ async function main() {
     { lotId: lots[1].id, userId: u.BryanCho.id, amountCents: 75000 },
   ]);
 
+  // Two food vendors brought in for the night, each with its own menu; the drinks are Heart Over Money's own.
+  const [bbq, tacos] = await db.insert(s.vendors).values([
+    { eventId: event.id, name: "Queen City Smokehouse" },
+    { eventId: event.id, name: "Super Taco" },
+  ]).returning();
   const menu = await db.insert(s.menuItems).values([
-    { eventId: event.id, name: "Barbecue plate", category: "Food", priceCents: 1400 },
-    { eventId: event.id, name: "Veggie plate", category: "Food", priceCents: 1200 },
-    { eventId: event.id, name: "Peach cobbler", category: "Food", priceCents: 600 },
+    { eventId: event.id, vendorId: bbq.id, name: "Barbecue plate", category: "Food", priceCents: 1400 },
+    { eventId: event.id, vendorId: bbq.id, name: "Veggie plate", category: "Food", priceCents: 1200 },
+    { eventId: event.id, vendorId: bbq.id, name: "Peach cobbler", category: "Food", priceCents: 600 },
+    { eventId: event.id, vendorId: tacos.id, name: "Three street tacos", category: "Food", priceCents: 1000 },
+    { eventId: event.id, vendorId: tacos.id, name: "Churros", category: "Food", priceCents: 500 },
     { eventId: event.id, name: "Sweet tea", category: "Drinks", priceCents: 400 },
     { eventId: event.id, name: "Coffee", category: "Drinks", priceCents: 300 },
     { eventId: event.id, name: "Water", category: "Drinks", priceCents: 200 },
   ]).returning();
 
-  // Tickets and food sold so far, for the scoreboard.
-  for (const [username, cents] of [["faithful_collector", 25000], ["DizzyDolly", 25000], ["BryanCho", 25000]] as const) {
+  // Tickets and food sold so far, for the scoreboard. Three days out, general admission is at its
+  // last price ($60); VIP early entry is $100.
+  const ticketSold = [["faithful_collector", "vip_early", 10000, "T-GRACE7VP"], ["DizzyDolly", "general", 6000, "T-DOLLY4GA"], ["BryanCho", "vip_early", 10000, "T-BRYAN9VP"]] as const;
+  for (const [username, kind, cents, code] of ticketSold) {
     const [o] = await db.insert(s.orders).values({ userId: u[username].id, kind: "ticket", status: "paid", totalCents: cents, eventId: event.id }).returning();
-    await db.insert(s.orderItems).values({ orderId: o.id, label: "VIP ticket", unitPriceCents: cents });
+    await db.insert(s.orderItems).values({ orderId: o.id, label: `${kind === "vip_early" ? "VIP early entry" : "General admission"} · Art + Charity`, unitPriceCents: cents });
+    await db.insert(s.tickets).values({ eventId: event.id, userId: u[username].id, kind, code, orderId: o.id });
   }
+  // Super Taco hands out 200 cards linking to /giveaways/super-taco: free VIP early entry for the
+  // first 200 to claim. Sarah has claimed one.
+  const [giveaway] = await db.insert(s.giveaways).values({ eventId: event.id, slug: "super-taco", partner: "Super Taco", cap: 200 }).returning();
+  await db.insert(s.tickets).values({ eventId: event.id, userId: u.sarah_parish.id, kind: "vip_early", code: "T-SARAH2GV", giveawayId: giveaway.id });
   for (const username of ["FredMack", "JasonMackMiller", "MonicaBarkley", "sarah_parish"]) {
     const [o] = await db.insert(s.orders).values({ userId: u[username].id, kind: "food", status: "paid", totalCents: menu[0].priceCents + menu[3].priceCents, eventId: event.id }).returning();
     await db.insert(s.orderItems).values([
@@ -233,11 +249,18 @@ async function main() {
   ]);
 
   // The Charlotte deck: 30 collector cards, the Jokers scarce. Three guests have registered.
-  const deck = [...Array(4).fill("joker"), ...Array(12).fill("queen"), ...Array(14).fill("rabbit")] as ("joker" | "queen" | "rabbit")[];
-  const cards = await db.insert(s.cards).values(deck.map((design, i) => ({
-    eventId: event.id, code: `HOM-${String(i + 1).padStart(4, "0")}`, design,
+  // The card types (their faces are stand-ins until the printed designs arrive).
+  const types = await db.insert(s.cardTypes).values([
+    { slug: "joker", name: "Joker", corner: "JOKER", face: "🎩", isJoker: true },
+    { slug: "queen", name: "Queen", corner: "Q ♦", face: "♛" },
+    { slug: "rabbit", name: "Rabbit", corner: "W", face: "🐇" },
+  ]).returning();
+  const typeOf = (slug: string) => types.find((x) => x.slug === slug)!.id;
+  const deck = [...Array(4).fill("joker"), ...Array(12).fill("queen"), ...Array(14).fill("rabbit")] as string[];
+  const cards = await db.insert(s.cards).values(deck.map((slug, i) => ({
+    eventId: event.id, code: `HOM-${String(i + 1).padStart(4, "0")}`, typeId: typeOf(slug),
   }))).returning();
-  const firstOf = (design: string, skip = 0) => cards.filter((c) => c.design === design)[skip];
+  const firstOf = (slug: string, skip = 0) => cards.filter((c) => c.typeId === typeOf(slug))[skip];
   await db.insert(s.registrations).values([
     { eventId: event.id, userId: u.BryanCho.id, cardId: firstOf("joker").id, jokerChoice: "kept" as const },
     { eventId: event.id, userId: u.DizzyDolly.id, cardId: firstOf("queen").id },

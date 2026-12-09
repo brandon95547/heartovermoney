@@ -5,7 +5,8 @@ import "server-only";
 import { connection } from "next/server";
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
-import { TIERS } from "@/lib/membership";
+import type { TierId } from "@/lib/membership";
+import { clubSeatsTaken as seatsTaken, tierSeatsTaken as tierTaken } from "@/lib/membership-seats";
 
 const soldCount = sql<number>`(select count(*)::int from ${s.editions} where ${s.editions.artworkId} = ${s.artworks.id})`;
 const topBid = sql<number | null>`(select max(${s.bids.amountCents}) from ${s.bids} where ${s.bids.lotId} = ${s.lots.id})`;
@@ -55,9 +56,12 @@ const lotCard = {
   vipUntil: s.lots.vipUntil, isArt: s.lots.isArt, topBidCents: topBid, bidCount,
 };
 
+// A lot is on the site from its listing time (at once when it has none).
+const listed = sql`(${s.lots.listedAt} is null or ${s.lots.listedAt} <= now())`;
+
 export async function listOpenLots(limit = 10) {
   await connection();
-  return db.select(lotCard).from(s.lots).where(eq(s.lots.status, "open")).orderBy(asc(s.lots.auctionEndsAt)).limit(limit);
+  return db.select(lotCard).from(s.lots).where(and(eq(s.lots.status, "open"), listed)).orderBy(asc(s.lots.auctionEndsAt)).limit(limit);
 }
 
 // Every lot, for the Auctions page: live ones first, then the ones still to come, then the closed.
@@ -65,7 +69,7 @@ export async function listLots() {
   await connection();
   return db.select({ ...lotCard, eventSlug: s.events.slug, eventTitle: s.events.title, cityName: s.cities.name })
     .from(s.lots).innerJoin(s.events, eq(s.events.id, s.lots.eventId)).innerJoin(s.cities, eq(s.cities.id, s.events.cityId))
-    .orderBy(asc(s.lots.auctionEndsAt));
+    .where(listed).orderBy(asc(s.lots.auctionEndsAt));
 }
 
 export async function getLot(id: string) {
@@ -78,7 +82,7 @@ export async function getLot(id: string) {
   }).from(s.lots)
     .innerJoin(s.events, eq(s.events.id, s.lots.eventId))
     .innerJoin(s.cities, eq(s.cities.id, s.events.cityId))
-    .where(eq(s.lots.id, id)).limit(1);
+    .where(and(eq(s.lots.id, id), listed)).limit(1);
   return row ?? null;
 }
 
@@ -103,28 +107,35 @@ export async function getNextEvent() {
   return ev ?? null;
 }
 
+const cardType = {
+  id: s.cardTypes.id, name: s.cardTypes.name, corner: s.cardTypes.corner, face: s.cardTypes.face,
+  image: s.cardTypes.image, isJoker: s.cardTypes.isJoker,
+};
+
 const unclaimed = sql`not exists (select 1 from ${s.registrations} where ${s.registrations.cardId} = ${s.cards.id})`;
 
-// The cards a guest can pick from: up to three designs that still have cards left, the most
+// The cards a guest can pick from: up to three types that still have cards left, the most
 // plentiful first, so the choice changes as the deck runs down.
 export async function listCardOptions(eventId: string) {
   await connection();
-  return db.select({ design: s.cards.design, left: sql<number>`count(*)::int` }).from(s.cards)
+  return db.select({ type: cardType, left: sql<number>`count(*)::int` }).from(s.cards)
+    .innerJoin(s.cardTypes, eq(s.cardTypes.id, s.cards.typeId))
     .where(and(eq(s.cards.eventId, eventId), unclaimed))
-    .groupBy(s.cards.design).orderBy(desc(sql`count(*)`)).limit(3);
+    .groupBy(s.cardTypes.id).orderBy(desc(sql`count(*)`)).limit(3);
 }
 
 // My Cards: every collector card someone has claimed, with its event and where it stands.
 export async function listMyCards(userId: string) {
   await connection();
   return db.select({
-    code: s.cards.code, design: s.cards.design, jokerChoice: s.registrations.jokerChoice,
+    code: s.cards.code, type: cardType, jokerChoice: s.registrations.jokerChoice,
     fulfillment: s.registrations.fulfillment, shipAddress: s.registrations.shipAddress,
     checkedInAt: s.registrations.checkedInAt, registeredAt: s.registrations.createdAt,
     eventSlug: s.events.slug, eventTitle: s.events.title, eventStartsAt: s.events.startsAt, venue: s.events.venue,
     cityName: s.cities.name, cityState: s.cities.state,
   }).from(s.registrations)
     .innerJoin(s.cards, eq(s.cards.id, s.registrations.cardId))
+    .innerJoin(s.cardTypes, eq(s.cardTypes.id, s.cards.typeId))
     .innerJoin(s.events, eq(s.events.id, s.registrations.eventId))
     .innerJoin(s.cities, eq(s.cities.id, s.events.cityId))
     .where(eq(s.registrations.userId, userId)).orderBy(desc(s.events.startsAt));
@@ -134,12 +145,13 @@ export async function listMyCards(userId: string) {
 export async function getCheckIn(code: string) {
   await connection();
   const [row] = await db.select({
-    registrationId: s.registrations.id, code: s.cards.code, design: s.cards.design,
+    registrationId: s.registrations.id, code: s.cards.code, type: cardType,
     jokerChoice: s.registrations.jokerChoice, fulfillment: s.registrations.fulfillment,
     checkedInAt: s.registrations.checkedInAt,
     displayName: s.users.displayName, username: s.users.username,
     eventTitle: s.events.title, eventStartsAt: s.events.startsAt, cityName: s.cities.name,
   }).from(s.cards)
+    .innerJoin(s.cardTypes, eq(s.cardTypes.id, s.cards.typeId))
     .innerJoin(s.registrations, eq(s.registrations.cardId, s.cards.id))
     .innerJoin(s.users, eq(s.users.id, s.registrations.userId))
     .innerJoin(s.events, eq(s.events.id, s.cards.eventId))
@@ -148,29 +160,77 @@ export async function getCheckIn(code: string) {
   return row ?? null;
 }
 
+const ticketFields = {
+  code: s.tickets.code, kind: s.tickets.kind, checkedInAt: s.tickets.checkedInAt, fromGiveaway: sql<boolean>`${s.tickets.giveawayId} is not null`,
+};
+
+// A guest's ticket to an event, if they have one.
+export async function getTicket(eventId: string, userId: string) {
+  await connection();
+  const [t] = await db.select(ticketFields).from(s.tickets)
+    .where(and(eq(s.tickets.eventId, eventId), eq(s.tickets.userId, userId))).limit(1);
+  return t ?? null;
+}
+
+// My cards: every ticket someone holds, with its event.
+export async function listMyTickets(userId: string) {
+  await connection();
+  return db.select({
+    ...ticketFields, eventSlug: s.events.slug, eventTitle: s.events.title, eventStartsAt: s.events.startsAt, venue: s.events.venue, cityName: s.cities.name,
+  }).from(s.tickets).innerJoin(s.events, eq(s.events.id, s.tickets.eventId)).innerJoin(s.cities, eq(s.cities.id, s.events.cityId))
+    .where(eq(s.tickets.userId, userId)).orderBy(desc(s.events.startsAt));
+}
+
+// A ticket at the door: whose it is, for which event, and whether they're in yet.
+export async function getTicketCheckIn(code: string) {
+  await connection();
+  const [row] = await db.select({
+    ...ticketFields, displayName: s.users.displayName, username: s.users.username,
+    eventTitle: s.events.title, eventStartsAt: s.events.startsAt, cityName: s.cities.name,
+  }).from(s.tickets).innerJoin(s.users, eq(s.users.id, s.tickets.userId))
+    .innerJoin(s.events, eq(s.events.id, s.tickets.eventId)).innerJoin(s.cities, eq(s.cities.id, s.events.cityId))
+    .where(eq(s.tickets.code, code.trim().toUpperCase())).limit(1);
+  return row ?? null;
+}
+
+// A partner's giveaway, with how many of its free VIP early entries are claimed.
+export async function getGiveaway(slug: string) {
+  await connection();
+  const [row] = await db.select({
+    id: s.giveaways.id, partner: s.giveaways.partner, cap: s.giveaways.cap,
+    claimed: sql<number>`(select count(*)::int from ${s.tickets} where ${s.tickets.giveawayId} = ${s.giveaways.id})`,
+    eventId: s.events.id, eventSlug: s.events.slug, eventTitle: s.events.title, startsAt: s.events.startsAt,
+    ticketSteps: s.events.ticketSteps, vipEntryCents: s.events.vipEntryCents, cityName: s.cities.name,
+  }).from(s.giveaways).innerJoin(s.events, eq(s.events.id, s.giveaways.eventId)).innerJoin(s.cities, eq(s.cities.id, s.events.cityId))
+    .where(eq(s.giveaways.slug, slug)).limit(1);
+  return row ?? null;
+}
+
 export async function getRegistration(eventId: string, userId: string) {
   await connection();
   const [r] = await db.select({
-    design: s.cards.design, code: s.cards.code, jokerChoice: s.registrations.jokerChoice,
-    fulfillment: s.registrations.fulfillment,
+    code: s.cards.code, jokerChoice: s.registrations.jokerChoice, fulfillment: s.registrations.fulfillment,
   }).from(s.registrations).innerJoin(s.cards, eq(s.cards.id, s.registrations.cardId))
     .where(and(eq(s.registrations.eventId, eventId), eq(s.registrations.userId, userId))).limit(1);
   return r ?? null;
 }
 
-// The event contract's numbers: revenue by kind, cost, profit and the charity's share.
-export async function getScoreboard(eventId: string, costCents: number, charityPercent: number) {
+type ScoredEvent = { id: string; costCents: number; artCharityPercent: number; auctionCharityPercent: number };
+
+// The event contract's numbers: revenue by kind, cost, profit, and the charity's donation: its
+// share of the art sales and of the auction sales.
+export async function getScoreboard({ id: eventId, costCents, artCharityPercent, auctionCharityPercent }: ScoredEvent) {
   await connection();
   const byKind = await db.select({ kind: s.orders.kind, cents: sql<number>`sum(${s.orders.totalCents})::int`, buyers: sql<number>`count(distinct ${s.orders.userId})::int` })
     .from(s.orders).where(and(eq(s.orders.eventId, eventId), eq(s.orders.status, "paid"))).groupBy(s.orders.kind);
   const get = (k: string) => byKind.find((r) => r.kind === k)?.cents ?? 0;
   const revenue = byKind.reduce((t, r) => t + r.cents, 0);
   const net = revenue - costCents;
-  const charity = net > 0 ? Math.round((net * charityPercent) / 100) : 0;
+  const charity = Math.round((get("art") * artCharityPercent + get("lot") * auctionCharityPercent) / 100);
   const buyers = await db.select({ n: sql<number>`count(distinct ${s.orders.userId})::int` }).from(s.orders)
     .where(and(eq(s.orders.eventId, eventId), eq(s.orders.status, "paid")));
   return {
-    revenue, costCents, net, charity, groupProfit: net > 0 ? net - charity : 0,
+    revenue, costCents, net, charity, groupProfit: Math.max(0, net - charity),
     tickets: get("ticket"), food: get("food"), products: get("lot"), art: get("art"),
     committed: buyers[0]?.n ?? 0,
     fundedPercent: costCents ? Math.round((revenue / costCents) * 100) : 0,
@@ -229,9 +289,14 @@ export async function listRemovedPhotos() {
     .where(isNotNull(s.photos.removedAt)).orderBy(desc(s.photos.removedAt));
 }
 
+// The event's menu, vendor by vendor (Heart Over Money's own first).
 export async function listMenu(eventId: string) {
   await connection();
-  return db.select().from(s.menuItems).where(eq(s.menuItems.eventId, eventId)).orderBy(asc(s.menuItems.category), asc(s.menuItems.priceCents));
+  return db.select({
+    id: s.menuItems.id, name: s.menuItems.name, category: s.menuItems.category, priceCents: s.menuItems.priceCents,
+    vendor: sql<string>`coalesce(${s.vendors.name}, 'Heart Over Money')`,
+  }).from(s.menuItems).leftJoin(s.vendors, eq(s.vendors.id, s.menuItems.vendorId)).where(eq(s.menuItems.eventId, eventId))
+    .orderBy(sql`${s.vendors.name} nulls first`, asc(s.menuItems.category), asc(s.menuItems.priceCents));
 }
 
 export async function listCities() {
@@ -276,12 +341,16 @@ export async function listVault(userId: string) {
     .where(eq(s.editions.ownerId, userId)).orderBy(desc(s.editions.issuedAt));
 }
 
-// Seats taken in the 700 Club (its tier and the ones above it).
+// Seats taken in the 700 Club (its tier and the one above it).
 export async function clubSeatsTaken() {
   await connection();
-  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(s.users)
-    .where(inArray(s.users.membershipTier, TIERS.filter((t) => t.club).map((t) => t.id)));
-  return n;
+  return seatsTaken();
+}
+
+// Seats taken in a tier that has its own (Mission Sponsor's 100).
+export async function tierSeatsTaken(tierId: TierId) {
+  await connection();
+  return tierTaken(tierId);
 }
 
 const cartFields = {
@@ -308,6 +377,35 @@ export async function getGuestCart(lines: { artworkId: string; quantity: number 
   return rows.map((r) => ({ ...r, quantity: lines.find((l) => l.artworkId === r.artworkId)!.quantity }));
 }
 
+// What a seller's account has sold, paid and not refunded: an artist's art, the auction lots
+// they sold or donated, and a vendor's food. Empty for an account that sells nothing.
+export async function listSellerSales(userId: string) {
+  await connection();
+  const paid = eq(s.orders.status, "paid");
+  const total = { items: sql<number>`coalesce(sum(${s.orderItems.quantity}), 0)::int`, cents: sql<number>`coalesce(sum(${s.orderItems.quantity} * ${s.orderItems.unitPriceCents}), 0)::int` };
+  const [[art], [lots], [food]] = await Promise.all([
+    db.select(total).from(s.orderItems).innerJoin(s.orders, eq(s.orders.id, s.orderItems.orderId))
+      .innerJoin(s.artworks, eq(s.artworks.id, s.orderItems.artworkId)).innerJoin(s.artists, eq(s.artists.id, s.artworks.artistId))
+      .where(and(paid, eq(s.artists.userId, userId))),
+    db.select(total).from(s.orderItems).innerJoin(s.orders, eq(s.orders.id, s.orderItems.orderId))
+      .innerJoin(s.lots, eq(s.lots.id, s.orderItems.lotId)).where(and(paid, eq(s.lots.sellerId, userId))),
+    db.select(total).from(s.orderItems).innerJoin(s.orders, eq(s.orders.id, s.orderItems.orderId))
+      .innerJoin(s.menuItems, eq(s.menuItems.id, s.orderItems.menuItemId)).innerJoin(s.vendors, eq(s.vendors.id, s.menuItems.vendorId))
+      .where(and(paid, eq(s.vendors.userId, userId))),
+  ]);
+  const [[artist], [seller], [vendor]] = await Promise.all([
+    db.select({ id: s.artists.id }).from(s.artists).where(eq(s.artists.userId, userId)).limit(1),
+    db.select({ id: s.lots.id }).from(s.lots).where(eq(s.lots.sellerId, userId)).limit(1),
+    db.select({ id: s.vendors.id }).from(s.vendors).where(eq(s.vendors.userId, userId)).limit(1),
+  ]);
+  const linked = { artist: !!artist, seller: !!seller, vendor: !!vendor };
+  return [
+    linked.artist && { label: "Art", ...art },
+    linked.seller && { label: "Auction lots", ...lots },
+    linked.vendor && { label: "Food", ...food },
+  ].filter((r) => !!r);
+}
+
 export async function listOrders(userId: string) {
   await connection();
   return db.select().from(s.orders).where(eq(s.orders.userId, userId)).orderBy(desc(s.orders.createdAt)).limit(20);
@@ -329,7 +427,7 @@ export async function search(term: string, filters: SearchFilters = {}) {
       .innerJoin(s.artists, eq(s.artists.id, s.artworks.artistId))
       .innerJoin(s.cities, eq(s.cities.id, s.artworks.cityId))
       .where(and(...artWhere)).limit(30),
-    db.select(lotCard).from(s.lots).where(and(or(ilike(s.lots.title, like), ilike(s.lots.maker, like)),
+    db.select(lotCard).from(s.lots).where(and(listed, or(ilike(s.lots.title, like), ilike(s.lots.maker, like)),
       filters.available ? eq(s.lots.status, "open") : undefined)).limit(10),
     db.select().from(s.cities).where(ilike(s.cities.name, like)).limit(10),
     db.select({ slug: s.artists.slug, name: s.artists.name }).from(s.artists).where(ilike(s.artists.name, like)).limit(10),

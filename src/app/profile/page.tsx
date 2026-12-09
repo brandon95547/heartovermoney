@@ -6,8 +6,8 @@ import { signOut } from "@/app/actions/auth";
 import { PageHeader, SectionLabel, Skeleton, buttonClass } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { money } from "@/lib/format";
-import { FINE_ART_KINDS, isSuperOptimistic, tierById } from "@/lib/membership";
-import { listOrders, listVault } from "@/lib/queries";
+import { isSuperOptimistic, tierById } from "@/lib/membership";
+import { listOrders, listSellerSales } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -28,8 +28,8 @@ export default function ProfilePage(props: PageProps<"/profile">) {
 async function Profile({ searchParams }: { searchParams: PageProps<"/profile">["searchParams"] }) {
   const [user, sp] = await Promise.all([requireUser("/profile"), searchParams]);
   const tier = tierById(user.membershipTier);
-  const [orders, vault] = await Promise.all([listOrders(user.id), listVault(user.id)]);
-  const superOptimistic = isSuperOptimistic(user.membershipTier, vault.filter((p) => p.status === "active" && FINE_ART_KINDS.includes(p.kind)).length);
+  const [orders, sales] = await Promise.all([listOrders(user.id), listSellerSales(user.id)]);
+  const superOptimistic = isSuperOptimistic(user.membershipTier);
   const link = (href: string, label: string, detail?: string) => (
     <Link href={href} className="flex items-center justify-between py-4 text-sm">
       <span>{label}</span><span className="flex items-center gap-2 text-muted">{detail}<ChevronRight className="size-4" /></span>
@@ -52,12 +52,24 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profile">["
       </div>
       <nav className="divide-y divide-line border-y border-line">
         {link("/vault", "Vault", "Your collection")}
-        {link("/profile/cards", "My cards", "Collector cards")}
+        {link("/profile/cards", "My cards", "Cards and tickets")}
         {link("/membership", "Membership", tier ? tier.name : "Join")}
         {link("/events", "The next event")}
         {user.role === "admin" && link("/admin", "Admin panel", "Staff")}
         {user.role === "admin" && link("/admin/check-in", "Door check-in", "Staff")}
       </nav>
+      {sales.length > 0 && (
+        <section>
+          <SectionLabel className="mb-2">Your sales</SectionLabel>
+          <dl className="divide-y divide-line">
+            {sales.map((r) => (
+              <div key={r.label} className="flex justify-between py-3 text-sm">
+                <dt>{r.label} · {r.items} sold</dt><dd className="font-semibold">{money(r.cents)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
       <section>
         <SectionLabel className="mb-2"><span id="orders">Orders</span></SectionLabel>
         {orders.length ? (

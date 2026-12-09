@@ -6,13 +6,14 @@ import {
 export const roleEnum = pgEnum("role", ["member", "vip", "admin"]);
 export const artworkKindEnum = pgEnum("artwork_kind", ["merch", "shoes", "print", "founders_art"]);
 export const tierEnum = pgEnum("membership_tier", [
-  "supporter", "mission_partner", "seven_hundred_club", "city_builder", "mission_sponsor",
+  "supporter", "mission_partner", "seven_hundred_club", "mission_sponsor",
 ]);
 export const lotStatusEnum = pgEnum("lot_status", ["open", "sold", "closed"]);
 export const orderKindEnum = pgEnum("order_kind", ["art", "lot", "food", "ticket", "membership"]);
 export const orderStatusEnum = pgEnum("order_status", ["pending", "paid", "refunded"]);
 export const fulfillmentEnum = pgEnum("fulfillment", ["pickup", "ship"]);
-export const cardDesignEnum = pgEnum("card_design", ["joker", "queen", "rabbit"]);
+// A ticket to the door: general admission, or VIP early entry (in before the doors open).
+export const ticketKindEnum = pgEnum("ticket_kind", ["general", "vip_early"]);
 export const jokerChoiceEnum = pgEnum("joker_choice", ["kept", "gift_card"]);
 export const photoRemovalEnum = pgEnum("photo_removal", ["admin", "community"]);
 export const filmKindEnum = pgEnum("film_kind", ["music_video", "city_film", "mission_story", "behind_the_scenes"]);
@@ -59,6 +60,8 @@ export const artists = pgTable("artists", {
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
   bio: text("bio"),
+  // The artist's own account, when they have one: their sales show on their profile.
+  userId: uuid("user_id").unique().references(() => users.id, { onDelete: "set null" }),
 });
 
 export const follows = pgTable("follows", {
@@ -125,6 +128,8 @@ export const provenance = pgTable("provenance", {
 }, (t) => [index("provenance_edition").on(t.editionId)]);
 
 export type Sponsor = { name: string; logo?: string };
+// A ticket price that starts this many days before the event (90 days out: $20, and so on).
+export type TicketStep = { daysOut: number; cents: number };
 export type EventDocument = { name: string; url: string };
 
 // An event, run as a public "event contract": its cost goal, sponsors and every sale are shown.
@@ -137,17 +142,23 @@ export const events = pgTable("events", {
   venue: text("venue").notNull(),
   description: text("description").notNull(),
   costCents: integer("cost_cents").notNull(),
-  // Share of the event's profit given to its charity, in percent.
-  charityPercent: integer("charity_percent").notNull().default(50),
+  // Shares of the art sales and of the auction sales given to the event's charity, in percent.
+  artCharityPercent: integer("art_charity_percent").notNull().default(50),
+  auctionCharityPercent: integer("auction_charity_percent").notNull().default(50),
   charityName: text("charity_name").notNull(),
   hostName: text("host_name").notNull(),
   sponsors: jsonb("sponsors").$type<Sponsor[]>().notNull().default([]),
   documents: jsonb("documents").$type<EventDocument[]>().notNull().default([]),
   // The contract's terms (development overview page 4), one paragraph per line.
   terms: text("terms").notNull().default(""),
+  // General admission goes up as the event nears: each step's price starts that many days out.
+  ticketSteps: jsonb("ticket_steps").$type<TicketStep[]>().notNull()
+    .default([{ daysOut: 90, cents: 2000 }, { daysOut: 60, cents: 3000 }, { daysOut: 30, cents: 6000 }]),
+  vipEntryCents: integer("vip_entry_cents").notNull().default(10000),
 });
 
-// An Art + Charity auction lot: bought outright with Buy Now before the event, or bid on
+// An Art + Charity auction lot: an art piece, or an item a sponsor donated. Listed on the site
+// from listedAt (at once when empty); bought outright with Buy Now before the event, or bid on
 // live at the event between auctionStartsAt and auctionEndsAt.
 export const lots = pgTable("lots", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -160,6 +171,9 @@ export const lots = pgTable("lots", {
   retailValueCents: integer("retail_value_cents").notNull(),
   buyNowCents: integer("buy_now_cents"),
   startingBidCents: integer("starting_bid_cents").notNull(),
+  listedAt: timestamp("listed_at", { withTimezone: true }),
+  // Whose lot it is: the artist's or the donating sponsor's account (maker is the name shown).
+  sellerId: uuid("seller_id").references(() => users.id, { onDelete: "set null" }),
   auctionStartsAt: timestamp("auction_starts_at", { withTimezone: true }).notNull(),
   auctionEndsAt: timestamp("auction_ends_at", { withTimezone: true }).notNull(),
   // VIPs see Buy Now deals before everyone else, until this moment.
@@ -180,9 +194,20 @@ export const bids = pgTable("bids", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("bids_lot").on(t.lotId)]);
 
+// A food vendor the event brings in (five taco trucks, say), each with its own menu and, when
+// they have one, their own account.
+export const vendors = pgTable("vendors", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  eventId: uuid("event_id").notNull().references(() => events.id),
+  name: text("name").notNull(),
+  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+}, (t) => [index("vendors_event").on(t.eventId)]);
+
+// A menu item, sold by one of the event's vendors (or by Heart Over Money itself when empty).
 export const menuItems = pgTable("menu_items", {
   id: uuid("id").primaryKey().defaultRandom(),
   eventId: uuid("event_id").notNull().references(() => events.id),
+  vendorId: uuid("vendor_id").references(() => vendors.id),
   name: text("name").notNull(),
   category: text("category").notNull(),
   priceCents: integer("price_cents").notNull(),
@@ -250,12 +275,50 @@ export const photoDownvotes = pgTable("photo_downvotes", {
 
 // One collector card in an event's printed deck, each with its own code. Registering for the
 // event reserves one, and the guest collects it at the door (or has it mailed).
+// A kind of collector card (Joker, Queen, Rabbit…), added and redesigned in the admin panel.
+// `face` is the stand-in shown until a picture is added; a Joker type plays the Joker's game.
+export const cardTypes = pgTable("card_types", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  corner: text("corner").notNull(),
+  face: text("face").notNull(),
+  image: text("image"),
+  isJoker: boolean("is_joker").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const cards = pgTable("cards", {
   id: uuid("id").primaryKey().defaultRandom(),
   eventId: uuid("event_id").notNull().references(() => events.id),
   code: text("code").notNull().unique(),
-  design: cardDesignEnum("design").notNull(),
+  typeId: uuid("type_id").notNull().references(() => cardTypes.id),
 }, (t) => [index("cards_event").on(t.eventId)]);
+
+// A partner's giveaway (Super Taco hands out 200 cards): the first `cap` people to claim through
+// its link get a free VIP early entry ticket. After that the link offers tickets at their price.
+export const giveaways = pgTable("giveaways", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  eventId: uuid("event_id").notNull().references(() => events.id),
+  slug: text("slug").notNull().unique(),
+  partner: text("partner").notNull(),
+  cap: integer("cap").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("giveaways_event").on(t.eventId)]);
+
+// A ticket to an event, one per guest: bought (its order) or won in a giveaway. Its code is on
+// a QR that staff scan at the door, like a collector card's.
+export const tickets = pgTable("tickets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  eventId: uuid("event_id").notNull().references(() => events.id),
+  userId: uuid("user_id").notNull().references(() => users.id),
+  kind: ticketKindEnum("kind").notNull(),
+  code: text("code").notNull().unique(),
+  orderId: uuid("order_id").references(() => orders.id),
+  giveawayId: uuid("giveaway_id").references(() => giveaways.id),
+  checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("tickets_event_user").on(t.eventId, t.userId), index("tickets_giveaway").on(t.giveawayId)]);
 
 // Registering for an event through the card process at /events: the card picked, and, for
 // the Joker, what was chosen against the clock: keeping it (VIP access at the event, which

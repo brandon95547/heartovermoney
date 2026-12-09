@@ -2,11 +2,11 @@
 
 // The admin panel's art: pieces (with their edition size, price, release and pictures), artists
 // and collections (each city's story). Every change is written to the audit log.
-import { eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db, schema as s } from "@/db";
 import type { AdminState } from "@/components/admin-form";
-import { AdminError, adminActor, audit, slugify } from "@/lib/admin";
+import { AdminError, accountFrom, adminActor, audit, slugify } from "@/lib/admin";
 import { cents, isUuid, text, url, whole } from "@/lib/admin-forms";
 import { attempt, refreshSite, savePictures } from "@/lib/admin-run";
 import { fromEasternInput } from "@/lib/eastern";
@@ -87,14 +87,20 @@ export async function saveArtist(_: AdminState, form: FormData): Promise<AdminSt
     if (!name) throw new AdminError("Enter the artist's name.");
     const slug = slugify(text(form, "slug", 60) ?? name);
     const bio = text(form, "bio", 2000);
+    const userId = await accountFrom(form, "account");
     const id = form.get("id");
+    if (userId) {
+      const [other] = await db.select({ name: s.artists.name }).from(s.artists)
+        .where(and(eq(s.artists.userId, userId), isUuid(id) ? ne(s.artists.id, id) : undefined)).limit(1);
+      if (other) throw new AdminError(`That account is already ${other.name}'s.`);
+    }
     if (isUuid(id)) {
-      await db.update(s.artists).set({ name, slug, bio }).where(eq(s.artists.id, id));
+      await db.update(s.artists).set({ name, slug, bio, userId }).where(eq(s.artists.id, id));
       await audit(admin.id, "edited the artist", name);
       refreshSite();
       return { ok: "Saved." };
     }
-    const [row] = await db.insert(s.artists).values({ name, slug, bio }).returning({ id: s.artists.id });
+    const [row] = await db.insert(s.artists).values({ name, slug, bio, userId }).returning({ id: s.artists.id });
     await audit(admin.id, "added the artist", name);
     refreshSite();
     createdId = row.id;

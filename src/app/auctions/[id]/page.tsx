@@ -14,6 +14,7 @@ import { withNext } from "@/lib/next-path";
 import { getLot, getScoreboard } from "@/lib/queries";
 import { db, schema } from "@/db";
 import { eq } from "drizzle-orm";
+import { VIP_FROM } from "@/lib/membership";
 
 export default function LotPage(props: PageProps<"/auctions/[id]">) {
   return (
@@ -32,7 +33,7 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
   const [lot, user] = await Promise.all([getLot(id), getUser()]);
   if (!lot) notFound();
   const [event] = await db.select().from(schema.events).where(eq(schema.events.id, lot.eventId)).limit(1);
-  const score = await getScoreboard(event.id, event.costCents, event.charityPercent);
+  const score = await getScoreboard(event);
 
   const now = new Date();
   const phase = lotPhase(lot, now);
@@ -94,7 +95,7 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
         )}
         {note && (
           <p className="text-xs text-vip">
-            {note.text}{note.link && <> <Link href={note.link} className="font-semibold underline">{note.label}</Link>{note.label === "Become a VIP" ? " from $25 a month." : "."}</>}
+            {note.text}{note.link && <> <Link href={note.link} className="font-semibold underline">{note.label}</Link>{note.label === "Become a VIP" ? ` from ${VIP_FROM} a month.` : "."}</>}
           </p>
         )}
         <p className="text-sm leading-relaxed"><b>{lot.maker} • {lot.title}</b> {lot.description}</p>

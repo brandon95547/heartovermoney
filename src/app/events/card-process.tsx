@@ -11,19 +11,18 @@ import { useActionState, useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { chooseJoker, registerForEvent, startJokerTimer, type RegistrationState } from "@/app/actions/events";
 import { buttonClass } from "@/components/ui";
-import { CARD_DESIGNS, type CardDesign } from "@/lib/cards";
+import { CardFace } from "@/components/card-face";
+import type { CardType } from "@/lib/cards";
+import { VIP_FROM } from "@/lib/membership";
 
 type Step = "favorite" | "joker" | "about" | "claim";
 type JokerChoice = "kept" | "gift_card";
 
-function Card({ design, selected, onSelect }: { design: CardDesign; selected: boolean; onSelect: () => void }) {
-  const c = CARD_DESIGNS[design];
+function Card({ type, selected, onSelect }: { type: CardType; selected: boolean; onSelect: () => void }) {
   return (
-    <button type="button" onClick={onSelect} aria-pressed={selected} aria-label={`${c.name} card`}
-      className={`relative flex aspect-[5/7] w-full flex-col justify-between rounded-md bg-white p-2 text-ink transition-transform ${selected ? "scale-105 ring-4 ring-white" : "opacity-90"}`}>
-      <span className="text-[9px] font-bold [writing-mode:vertical-rl]">{c.corner}</span>
-      <span className="text-4xl" aria-hidden>{c.face}</span>
-      <span className="self-end text-[9px] font-bold [writing-mode:vertical-rl] rotate-180">{c.corner}</span>
+    <button type="button" onClick={onSelect} aria-pressed={selected} aria-label={`${type.name} card`}
+      className={`block w-full rounded-md transition-transform ${selected ? "scale-105 ring-4 ring-white" : "opacity-90"}`}>
+      <CardFace type={type} corners sizes="(max-width: 768px) 30vw, 200px" className="bg-white text-ink" />
     </button>
   );
 }
@@ -44,14 +43,14 @@ function Countdown({ deadline, onExpire }: { deadline: number; onExpire: () => v
 
 export function CardProcess({ event, options, tagline: savedTagline, shipAddress, vipMember, forChat = false }: {
   event: { id: string; slug: string; title: string; place: string; when: string; terms: string };
-  options: CardDesign[];
+  options: CardType[];
   tagline: string;
   shipAddress: string;
   vipMember: boolean;
   // Sent here by the Chat icon: say why registering comes first.
   forChat?: boolean;
 }) {
-  const [favorite, setFavorite] = useState<CardDesign | null>(null);
+  const [favorite, setFavorite] = useState<CardType | null>(null);
   const [jokerChoice, setJokerChoice] = useState<JokerChoice | null>(null);
   const [jokerLate, setJokerLate] = useState(false);
   const [jokerDeadline, setJokerDeadline] = useState<number | null>(null);
@@ -60,11 +59,11 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
   const [index, setIndex] = useState(0);
   const [state, action, pending] = useActionState<RegistrationState, FormData>(registerForEvent, undefined);
 
-  const steps: Step[] = favorite === "joker" ? ["favorite", "joker", "about", "claim"] : ["favorite", "about", "claim"];
+  const steps: Step[] = favorite?.isJoker ? ["favorite", "joker", "about", "claim"] : ["favorite", "about", "claim"];
   const step = steps[index];
   const canGoOn = step === "favorite" ? !!favorite : step === "joker" ? !!jokerChoice : step === "about";
 
-  const pick = (d: CardDesign) => { setFavorite(d); if (d !== "joker") setJokerChoice(null); };
+  const pick = (t: CardType) => { setFavorite(t); if (!t.isJoker) setJokerChoice(null); };
   const next = async () => {
     if (steps[index + 1] === "joker" && jokerDeadline === null) {
       const timer = await startJokerTimer(event.id);
@@ -95,7 +94,7 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
   return (
     <form action={action} className="flex flex-1 flex-col px-6 pb-8">
       <input type="hidden" name="eventId" value={event.id} />
-      <input type="hidden" name="favorite" value={favorite ?? ""} />
+      <input type="hidden" name="favorite" value={favorite?.id ?? ""} />
       <input type="hidden" name="tagline" value={tagline} />
       <input type="hidden" name="fulfillment" value={ship ? "ship" : "pickup"} />
       {forChat && <p className="text-center text-sm font-semibold">Register for the event with your collector card to open the Connections Messenger.</p>}
@@ -109,7 +108,7 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
             </div>
             <h1 className="text-center text-2xl font-bold uppercase">Select your favorite</h1>
             <div className={`grid gap-3 ${options.length === 3 ? "grid-cols-3" : options.length === 2 ? "mx-auto w-2/3 grid-cols-2" : "mx-auto w-1/3 grid-cols-1"}`}>
-              {options.map((d) => <Card key={d} design={d} selected={favorite === d} onSelect={() => pick(d)} />)}
+              {options.map((t) => <Card key={t.id} type={t} selected={favorite?.id === t.id} onSelect={() => pick(t)} />)}
             </div>
             <p className="text-center text-sm font-semibold">This is the card you&apos;ll get at the door. Every card is a collector&apos;s item.</p>
           </>
@@ -146,7 +145,7 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
             {!vipMember && (
               <div className="rounded-md border border-white/40 p-4 text-sm">
                 <p className="mb-1 text-xs font-bold uppercase tracking-widest">VIP upgrade</p>
-                <p className="text-white/80">Any membership from $25 a month makes you a VIP: buy the limited-edition art before the event, and take the auction&apos;s early Buy Now deals.</p>
+                <p className="text-white/80">Any membership from {VIP_FROM} a month makes you a VIP: buy the limited-edition art before the event, and take the auction&apos;s early Buy Now deals.</p>
                 {/* A new tab, so the card picked here isn't lost. */}
                 <a href="/membership" target="_blank" rel="noopener" className="mt-2 inline-block font-semibold underline">See memberships</a>
               </div>
@@ -192,11 +191,11 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
   );
 }
 
-function Done({ design, jokerChoice, ship, slug, code, qr, event, vipMember }: NonNullable<NonNullable<RegistrationState>["done"]> & {
+function Done({ type, jokerChoice, ship, slug, code, qr, event, vipMember }: NonNullable<NonNullable<RegistrationState>["done"]> & {
   event: { title: string; place: string; when: string };
   vipMember: boolean;
 }) {
-  const name = CARD_DESIGNS[design].name;
+  const name = type.name;
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-8 py-6 text-center">
       <p className="text-2xl font-bold">You&apos;re registered.</p>
@@ -219,7 +218,7 @@ function Done({ design, jokerChoice, ship, slug, code, qr, event, vipMember }: N
       </div>
       {!vipMember && (
         <p className="text-xs text-white/70">
-          Art is for VIP members. <Link href="/membership" className="font-semibold underline">Become a VIP</Link> from $25 a month.
+          Art is for VIP members. <Link href="/membership" className="font-semibold underline">Become a VIP</Link> from {VIP_FROM} a month.
         </p>
       )}
     </div>

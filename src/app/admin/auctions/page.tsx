@@ -9,7 +9,7 @@ import { requireAdmin } from "@/lib/admin";
 import { isUuid } from "@/lib/admin-forms";
 import { listAdminLots } from "@/lib/admin-queries";
 import { PHASE_LABEL, lotPhase } from "@/lib/auctions";
-import { money } from "@/lib/format";
+import { dayAndTime, money } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Auctions" };
 
@@ -44,6 +44,7 @@ async function Lots({ searchParams }: { searchParams: PageProps<"/admin/auctions
                   {l.status === "sold" ? <Pill tone="go">Sold {money(l.soldCents ?? 0)}</Pill> : ended ? <Pill tone="alert">Ended: close it</Pill> : <Pill tone={phase === "live" ? "alert" : "neutral"}>{PHASE_LABEL[phase]}</Pill>}
                   <span>{l.bidCount} bid{l.bidCount === 1 ? "" : "s"}{l.topBidCents ? ` · top ${money(l.topBidCents)}` : ""}</span>
                   <Pill>{l.isArt ? "Art · VIP" : "Open to all"}</Pill>
+                  {l.listedAt && now < l.listedAt && <Pill>Listed {dayAndTime(l.listedAt, now)}</Pill>}
                 </span>
               </span>
             </Link>

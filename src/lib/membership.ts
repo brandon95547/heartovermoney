@@ -1,18 +1,22 @@
-// Monthly membership tiers, from the business plan ("Initial Revenue Strategy"), with the
-// client's answers of October 2026: any membership makes someone a VIP, from $25 a month. The
-// 700 Club is $77 a month ($924 a year) with 700 seats; the tiers above it include it. A 700
-// Club member who has bought more than one fine art piece is a Super Optimistic VIP.
+// Monthly membership tiers, from the business plan ("Initial Revenue Strategy"), as Jesse set
+// them on 2026-11-24: any membership makes someone a VIP, from $10 a month, and a VIP can bid on
+// art. The 700 Club is $77 a month ($924 a year) with 700 seats; the tier above it includes it.
+// Mission Sponsor (it was City Builder) is the Super Optimistic tier: 100 of the 700 seats.
 export const TIERS = [
-  { id: "supporter", name: "Supporter", cents: 2500, club: false },
-  { id: "mission_partner", name: "Mission Partner", cents: 5000, club: false },
-  { id: "seven_hundred_club", name: "700 Club", cents: 7700, club: true },
-  { id: "city_builder", name: "City Builder", cents: 10000, club: true },
-  { id: "mission_sponsor", name: "Mission Sponsor", cents: 25000, club: true },
+  { id: "supporter", name: "Supporter", cents: 1000, club: false, seats: null },
+  { id: "mission_partner", name: "Mission Partner", cents: 5000, club: false, seats: null },
+  { id: "seven_hundred_club", name: "700 Club", cents: 7700, club: true, seats: null },
+  { id: "mission_sponsor", name: "Mission Sponsor", cents: 10000, club: true, seats: 100 },
 ] as const;
 
 export type TierId = (typeof TIERS)[number]["id"];
 
 export const CLUB_SEATS = 700;
+
+// The least a membership costs, for "Become a VIP from $10 a month".
+export const VIP_FROM = `$${TIERS[0].cents / 100}`;
+
+export const CLUB_TIER_IDS: TierId[] = TIERS.filter((t) => t.club).map((t) => t.id);
 
 export const tierById = (id: string | null | undefined) => TIERS.find((t) => t.id === id) ?? null;
 
@@ -23,4 +27,4 @@ export const isVipMember = (role: string, tier: string | null) => role === "vip"
 export const FINE_ART_KINDS: readonly string[] = ["print", "founders_art"];
 export const needsVip = (kind: string) => FINE_ART_KINDS.includes(kind);
 
-export const isSuperOptimistic = (tier: string | null, fineArtPieces: number) => !!tierById(tier)?.club && fineArtPieces > 1;
+export const isSuperOptimistic = (tier: string | null) => tier === "mission_sponsor";

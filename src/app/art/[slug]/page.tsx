@@ -9,7 +9,7 @@ import { AddToCart } from "@/components/shop-forms";
 import { PageHeader, Skeleton } from "@/components/ui";
 import { getUser } from "@/lib/dal";
 import { kindLabel, money } from "@/lib/format";
-import { needsVip } from "@/lib/membership";
+import { VIP_FROM, needsVip } from "@/lib/membership";
 import { filmForCity, getArtwork } from "@/lib/queries";
 
 export default function ArtPage(props: PageProps<"/art/[slug]">) {
@@ -32,7 +32,7 @@ async function ArtDetail({ params }: { params: PageProps<"/art/[slug]">["params"
   // Anyone can still add it to the cart; the note says a membership is needed at checkout.
   const unreleased = !!a.releasesAt && a.releasesAt > new Date();
   const vipNote = user?.isVip ? undefined
-    : needsVip(a.kind) ? "Art is for VIP members, from $25 a month: you'll need a membership at checkout."
+    : needsVip(a.kind) ? `Art is for VIP members, from ${VIP_FROM} a month: you'll need a membership at checkout.`
     : unreleased ? "Until its release, only VIP members can buy this drop." : undefined;
   const left = a.editionSize - a.sold;
   const soldOut = left <= 0;

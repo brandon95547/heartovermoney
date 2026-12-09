@@ -56,7 +56,7 @@ async function Members({ searchParams }: { searchParams: PageProps<"/admin/membe
                   <span className="flex shrink-0 flex-wrap justify-end gap-1">
                     {m.role === "admin" && <Pill tone="ink">Admin</Pill>}
                     {m.tier ? <Pill tone="vip">{tierById(m.tier)?.name}</Pill> : m.role === "vip" ? <Pill tone="vip">VIP (complimentary)</Pill> : !vip && <Pill>Member</Pill>}
-                    {isSuperOptimistic(m.tier, m.pieces) && <Pill tone="go">Super Optimistic</Pill>}
+                    {isSuperOptimistic(m.tier) && <Pill tone="go">Super Optimistic</Pill>}
                   </span>
                 </Link>
               </li>

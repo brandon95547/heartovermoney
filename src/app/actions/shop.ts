@@ -12,21 +12,21 @@ import { db, schema as s } from "@/db";
 import { getUser } from "@/lib/dal";
 import { certificateCode } from "@/lib/certificates";
 import { readGuestCart, writeGuestCart } from "@/lib/guest-cart";
-import { needsVip } from "@/lib/membership";
+import { VIP_FROM, needsVip } from "@/lib/membership";
 import { createSession } from "@/lib/session";
 import { newUsername } from "@/lib/usernames";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
-const VIP_ONLY = "Art is for VIP members. Become a VIP from $25 a month.";
+const VIP_ONLY = `Art is for VIP members. Become a VIP from ${VIP_FROM} a month.`;
 const GUEST_VIP_ONLY = "Art and early drops are for VIP members. Sign in as a VIP to check out.";
 // Before a drop's release date, VIPs buy it early (the Collector Club's early access).
 const EARLY_ACCESS_ONLY = "This drop isn't released yet. VIP members can buy it early.";
 // The auction's rules (development overview page 6, and the client's "art is VIP only"): Buy
 // Now before the event is an early deal for VIPs; at the live auction anyone signed in can bid,
 // except on art, which stays VIP-only.
-const EARLY_VIP_ONLY = "Buy Now before the event is an early deal for VIP members. Become a VIP from $25 a month.";
-const ART_LOT_VIP_ONLY = "Art lots are for VIP members. Become a VIP from $25 a month.";
+const EARLY_VIP_ONLY = `Buy Now before the event is an early deal for VIP members. Become a VIP from ${VIP_FROM} a month.`;
+const ART_LOT_VIP_ONLY = `Art lots are for VIP members. Become a VIP from ${VIP_FROM} a month.`;
 
 async function signedIn(next: string) {
   const user = await getUser();
@@ -163,7 +163,7 @@ export async function buyNow(_: ActionState, form: FormData): Promise<ActionStat
     orderId = await db.transaction(async (tx) => {
       await tx.execute(sql`select id from ${s.lots} where id = ${lotId} for update`);
       const [lot] = await tx.select().from(s.lots).where(eq(s.lots.id, lotId)).limit(1);
-      if (!lot || lot.status !== "open" || !lot.buyNowCents) throw new CheckoutError("This lot can no longer be bought outright.");
+      if (!lot || lot.status !== "open" || !lot.buyNowCents || (lot.listedAt && now < lot.listedAt)) throw new CheckoutError("This lot can't be bought outright.");
       if (now >= lot.auctionStartsAt) throw new CheckoutError("The live auction has started. Place a bid instead.");
       const [order] = await tx.insert(s.orders).values({
         userId: user.id, kind: "lot", status: "paid", totalCents: lot.buyNowCents, eventId: lot.eventId, fulfillment: "pickup",

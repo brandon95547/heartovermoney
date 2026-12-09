@@ -1,17 +1,58 @@
 "use server";
 
-// Collector cards: adding a run of new codes or importing printed ones (duplicates are skipped
-// and reported), removing an unclaimed card, marking a mailed card sent, and cancelling a
-// registration (its card goes back into the deck).
+// Collector cards: their types (added, redesigned), adding a run of new codes or importing
+// printed ones (duplicates are skipped and reported), removing an unclaimed card, marking a
+// mailed card sent, and cancelling a registration (its card goes back into the deck).
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import type { AdminState } from "@/components/admin-form";
-import { AdminError, adminActor, audit } from "@/lib/admin";
-import { isUuid, text, whole } from "@/lib/admin-forms";
-import { attempt, refreshSite } from "@/lib/admin-run";
+import { AdminError, adminActor, audit, slugify } from "@/lib/admin";
+import { checked, isUuid, text, whole } from "@/lib/admin-forms";
+import { attempt, refreshSite, savePictures } from "@/lib/admin-run";
 
-const DESIGNS = ["joker", "queen", "rabbit"] as const;
-type Design = (typeof DESIGNS)[number];
+async function cardType(id: FormDataEntryValue | null) {
+  const [type] = isUuid(id) ? await db.select({ id: s.cardTypes.id, name: s.cardTypes.name }).from(s.cardTypes).where(eq(s.cardTypes.id, id)).limit(1) : [];
+  return type ?? null;
+}
+
+// A card type: its name, its marks, the Joker's game or not, and its design (a picture).
+export async function saveCardType(_: AdminState, form: FormData): Promise<AdminState> {
+  return attempt(async () => {
+    const admin = await adminActor();
+    const name = text(form, "name", 40);
+    const corner = text(form, "corner", 12);
+    const face = text(form, "face", 4);
+    if (!name || !corner || !face) throw new AdminError("Give the card type a name, a corner mark and a stand-in mark.");
+    const [image] = await savePictures(form, "image");
+    const fields = { name, corner, face, isJoker: checked(form, "isJoker"), ...(image ? { image } : {}) };
+    const id = form.get("id");
+    if (isUuid(id)) {
+      const [type] = await db.update(s.cardTypes).set(fields).where(eq(s.cardTypes.id, id)).returning({ id: s.cardTypes.id });
+      if (!type) throw new AdminError("That card type no longer exists.");
+      await audit(admin.id, image ? "redesigned the card type" : "edited the card type", name);
+      refreshSite();
+      return { ok: "Saved." };
+    }
+    await db.insert(s.cardTypes).values({ ...fields, slug: slugify(name) });
+    await audit(admin.id, "added the card type", name);
+    refreshSite();
+    return { ok: `Added ${name}. Add a run of ${name} cards to a deck below.` };
+  });
+}
+
+export async function removeCardType(_: AdminState, form: FormData): Promise<AdminState> {
+  return attempt(async () => {
+    const admin = await adminActor();
+    const type = await cardType(form.get("id"));
+    if (!type) throw new AdminError("That card type no longer exists.");
+    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(s.cards).where(eq(s.cards.typeId, type.id));
+    if (n) throw new AdminError("Some decks have this type of card, so it stays.");
+    await db.delete(s.cardTypes).where(eq(s.cardTypes.id, type.id));
+    await audit(admin.id, "removed the card type", type.name);
+    refreshSite();
+    return { ok: "Removed." };
+  });
+}
 
 async function eventTitle(eventId: string) {
   const [e] = await db.select({ title: s.events.title }).from(s.events).where(eq(s.events.id, eventId)).limit(1);
@@ -20,7 +61,7 @@ async function eventTitle(eventId: string) {
 }
 
 // Inserts the cards whose codes are new; returns how many were added and the codes skipped.
-async function addCards(eventId: string, cards: { code: string; design: Design }[]) {
+async function addCards(eventId: string, cards: { code: string; typeId: string }[]) {
   const codes = cards.map((c) => c.code);
   const taken = new Set((await db.select({ code: s.cards.code }).from(s.cards).where(inArray(s.cards.code, codes))).map((r) => r.code));
   const seen = new Set<string>();
@@ -37,36 +78,38 @@ export async function addCardRun(_: AdminState, form: FormData): Promise<AdminSt
   return attempt(async () => {
     const admin = await adminActor();
     const eventId = form.get("eventId");
-    const design = DESIGNS.find((d) => d === form.get("design"));
+    const type = await cardType(form.get("typeId"));
     const count = whole(form, "count", 1);
     const prefix = (text(form, "prefix", 10) ?? "HOM").toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (!isUuid(eventId) || !design || !count || count > 1000 || !prefix) throw new AdminError("Choose the design and how many (up to 1,000).");
+    if (!isUuid(eventId) || !type || !count || count > 1000 || !prefix) throw new AdminError("Choose the card type and how many (up to 1,000).");
     const title = await eventTitle(eventId);
     const [{ top }] = await db.select({ top: sql<number | null>`max(substring(${s.cards.code} from '[0-9]+$')::int)` })
       .from(s.cards).where(sql`${s.cards.code} ~ ${`^${prefix}-[0-9]+$`}`);
     const start = (top ?? 0) + 1;
-    const cards = Array.from({ length: count }, (_, i) => ({ code: `${prefix}-${String(start + i).padStart(4, "0")}`, design }));
+    const cards = Array.from({ length: count }, (_, i) => ({ code: `${prefix}-${String(start + i).padStart(4, "0")}`, typeId: type.id }));
     const { added, skipped } = await addCards(eventId, cards);
-    await audit(admin.id, `added ${added} ${design} cards to`, title, `${cards[0].code} to ${cards.at(-1)!.code}`);
+    await audit(admin.id, `added ${added} ${type.name} cards to`, title, `${cards[0].code} to ${cards.at(-1)!.code}`);
     refreshSite();
     return { ok: report(added, skipped) };
   });
 }
 
-// Printed cards: one per line, "CODE, design" (design is joker, queen or rabbit).
+// Printed cards: one per line, "CODE, type" (the type's name, e.g. Joker).
 export async function importCards(_: AdminState, form: FormData): Promise<AdminState> {
   return attempt(async () => {
     const admin = await adminActor();
     const eventId = form.get("eventId");
     if (!isUuid(eventId)) throw new AdminError("Choose the event.");
     const lines = (text(form, "codes", 100_000) ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
-    if (!lines.length) throw new AdminError("Paste the codes, one per line: CODE, design.");
+    if (!lines.length) throw new AdminError("Paste the codes, one per line: CODE, card type.");
+    const types = await db.select({ id: s.cardTypes.id, name: s.cardTypes.name, slug: s.cardTypes.slug }).from(s.cardTypes);
+    const typeNamed = (v = "") => types.find((t) => [t.name.toLowerCase(), t.slug].includes(v.toLowerCase()));
     if (lines.length > 2000) throw new AdminError("Import up to 2,000 cards at a time.");
     const cards = lines.map((line, i) => {
-      const [code, design] = line.split(/[,\t;]/).map((x) => x.trim());
-      const d = DESIGNS.find((x) => x === design?.toLowerCase());
-      if (!code || !/^[A-Za-z0-9-]{3,40}$/.test(code) || !d) throw new AdminError(`Line ${i + 1} (“${line.slice(0, 40)}”) should be CODE, joker / queen / rabbit.`);
-      return { code: code.toUpperCase(), design: d };
+      const [code, typeName] = line.split(/[,\t;]/).map((x) => x.trim());
+      const type = typeNamed(typeName);
+      if (!code || !/^[A-Za-z0-9-]{3,40}$/.test(code) || !type) throw new AdminError(`Line ${i + 1} (“${line.slice(0, 40)}”) should be CODE, then one of: ${types.map((t) => t.name).join(", ")}.`);
+      return { code: code.toUpperCase(), typeId: type.id };
     });
     const title = await eventTitle(eventId);
     const { added, skipped } = await addCards(eventId, cards);

@@ -149,24 +149,24 @@ export function PhotoForm({ slug }: { slug: string }) {
   );
 }
 
-type MenuItem = { id: string; name: string; category: string; priceCents: number };
+type MenuItem = { id: string; name: string; category: string; priceCents: number; vendor: string };
 
 export function MenuForm({ slug, items }: { slug: string; items: MenuItem[] }) {
   const [state, action, pending] = useActionState(orderFood, undefined);
   const [qty, setQty] = useState<Record<string, number>>({});
   const total = items.reduce((t, i) => t + i.priceCents * (qty[i.id] ?? 0), 0);
-  const groups = [...new Set(items.map((i) => i.category))];
+  const vendors = [...new Set(items.map((i) => i.vendor))];
   const set = (id: string, n: number) => setQty((q) => ({ ...q, [id]: Math.max(0, Math.min(20, n)) }));
   return (
     <form action={action} className="space-y-6">
       <input type="hidden" name="slug" value={slug} />
-      {groups.map((g) => (
-        <section key={g}>
-          <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em]">{g}</h2>
+      {vendors.map((v) => (
+        <section key={v}>
+          <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em]">{v}</h2>
           <ul className="divide-y divide-line">
-            {items.filter((i) => i.category === g).map((i) => (
+            {items.filter((i) => i.vendor === v).map((i) => (
               <li key={i.id} className="flex items-center justify-between py-3">
-                <span><span className="block text-sm font-semibold">{i.name}</span><span className="text-xs text-muted">{money(i.priceCents, { cents: true })}</span></span>
+                <span><span className="block text-sm font-semibold">{i.name}</span><span className="text-xs text-muted">{money(i.priceCents, { cents: true })} · {i.category}</span></span>
                 <span className="flex items-center gap-2">
                   <input type="hidden" name={`qty:${i.id}`} value={qty[i.id] ?? 0} />
                   <button type="button" aria-label={`One fewer ${i.name}`} onClick={() => set(i.id, (qty[i.id] ?? 0) - 1)} className="size-8 rounded-full bg-fog text-lg">−</button>
@@ -182,7 +182,7 @@ export function MenuForm({ slug, items }: { slug: string; items: MenuItem[] }) {
       <button disabled={pending || total === 0} className={buttonClass("black", "w-full")}>
         {pending ? "Ordering…" : total ? `Place order · ${money(total, { cents: true })}` : "Choose items"}
       </button>
-      <p className="text-center text-xs text-muted">Test mode: no card is charged. Pick up at the bar.</p>
+      <p className="text-center text-xs text-muted">Test mode: no card is charged. Pick up from each vendor.</p>
     </form>
   );
 }

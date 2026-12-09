@@ -41,9 +41,10 @@ mail the reset link is in the log.
 | Area | Pages |
 | --- | --- |
 | Products | Home (`/`, open to everyone), artwork (`/art/[slug]`), artists with Follow (`/artists/[slug]`), collections (`/cities`, `/cities/[slug]`), cart and checkout, order confirmation |
-| Auctions | All lots by phase (`/auctions`), and a lot (`/auctions/[id]`): VIP early Buy Now before the event, then live bidding. `/auction/[id]` redirects there |
+| Auctions | All lots by phase (`/auctions`), and a lot (`/auctions/[id]`): VIP early Buy Now before the event, then live bidding. A lot is an art piece or a sponsor's donated item, and shows from its listing time. `/auction/[id]` redirects there |
 | The next event | `/events`, the link on the cards handed out: sign in, pick the collector card you'll get at the door, the Joker's game (timed on the server), a line about yourself (with a VIP upgrade for non-VIPs), then the door or the mail, and a QR code for the door |
-| Events | Overview (with the contract's terms and documents), Details (Tonight's Scoreboard), photo wall (share, download), posting a photo, food and drink |
+| Events | Overview (with the contract's terms and documents), Details (Tonight's Scoreboard), photo wall (share, download), posting a photo, food and drink from each vendor, Tickets (`/events/[slug]/tickets`) |
+| Tickets | General admission, whose price goes up as the event nears (by default $20 at 90 days out, $30 at 60, $60 at 30), and VIP early entry ($100). Each ticket has a QR code for the door. A partner's giveaway (`/giveaways/[slug]`, e.g. Super Taco's 200 cards) gives the first people to claim a free VIP early entry, then offers the tickets |
 | Posts | The current event's Overview (`/posts` redirects there): its posts are photos attached to the event, with hashtags. People can thumbs-down a photo (five take it off the wall); admins can remove one, and restore removed photos at `/admin/photos` |
 | Collecting | Vault, certificates of authenticity (`/certificates/[code]`): a public check that a piece is genuine, with its ownership record; the owner's name shows only to the owner |
 | Stories | Films (`/films`, `/films/[slug]`), The mission, About, Contact |
@@ -67,13 +68,17 @@ card process first, which ends at the Messenger. ☰ on the Products home and th
 opens the site menu (Collections, Auctions, Membership, the next event, Posts, Films, The
 mission, About, Contact).
 
-One event runs at a time; `/events` always means the next one. Any membership (from $25 a
+One event runs at a time; `/events` always means the next one. Any membership (from $10 a
 month) makes someone a VIP. Only VIPs can buy fine art (prints and founders' art); a guest who
 taps Buy is sent to sign in, and a member to Membership, and both come back to the piece.
 Merch, shoes and food are open to everyone. Auction lots: Buy Now before the event is a VIP
 early deal; at the live auction anyone signed in can bid, except on art lots (`lots.is_art`),
-which stay VIP-only. The 700 Club is $77 a month, with 700 seats. A 700 Club member who owns
-more than one fine art piece is a Super Optimistic VIP.
+which stay VIP-only. The 700 Club is $77 a month, with 700 seats. Mission Sponsor ($100 a month,
+formerly City Builder) is in the 700 Club and is the Super Optimistic VIP tier, with 100 seats.
+
+Artists, auction sellers (the artist, or the sponsor who donated the lot) and food vendors can be
+linked to their own accounts in the admin panel; a linked account sees its sales on Profile. The
+charity gets its share of the art sales and of the auction sales, each set per event.
 
 Certificate IDs follow the business plan: `TITLE_NUMBER/EDITION_CITY-ST_MM.DD.YYYY-ARTIST`.
 
@@ -89,12 +94,12 @@ a piece retired, a refund, a removed bid) need a reason.
 | Orders | Filter by what's open; hand over or ship (with tracking); refund (the order leaves the scoreboard, its numbered pieces are retired) |
 | Art | Pieces (price, edition size, release date, pictures), artists, collections (each city's story, song and cover) |
 | Editions | Every numbered piece and its owner; record a sale made in person; move a piece to a new owner; mark it void or damaged |
-| Events | Details, terms, sponsors, documents, cost goal and charity share; the food and drink menu |
-| Cards | Each event's deck; add a run of codes or import printed ones; mark mailed; cancel a registration |
-| Auctions | Schedule lots (art or open to all); see bids; remove a bid; close a lot to the top bidder |
+| Events | Details, terms, sponsors, documents, cost goal, the charity's shares of art and auction sales, ticket prices; tickets issued and partner giveaways; food vendors, their menus and what each sold |
+| Cards | Card types (add one, give it its design); each event's deck; add a run of codes or import printed ones; mark mailed; cancel a registration |
+| Auctions | Schedule lots (art or a sponsor's donation, when each is listed, the seller's account); see bids; remove a bid; close a lot to the top bidder |
 | Members | Roles and memberships, 700 Club seats; set a membership by hand; email a password reset link |
 | Content | The home page's current drop, the Mission and About introductions, films |
-| Photos, Messages, Check-in | Restore removed photos; Contact messages; the door check-in |
+| Photos, Messages, Check-in | Restore removed photos; Contact messages; the door check-in for tickets and collector cards |
 
 A drop with a release date in the future can be bought only by VIPs until then (their early
 access). Pictures added in the admin panel are saved with posted photos in `UPLOAD_DIR`.
@@ -143,6 +148,17 @@ The build fails if a page reads the database, cookies or the request outside a `
 boundary (Next.js Cache Components), so run it before pushing.
 
 ## Open questions
+
+Jesse's notes of 2026-11-24 were built on 2026-12-09 with these choices, to confirm with him:
+
+- City Builder is renamed Mission Sponsor at its $100 price; the old $250 Mission Sponsor tier is
+  folded into it (two tiers can't share a name). Its members moved to it.
+- Supporter, the $10 minimum, replaces the $25 one, so every member from $10 can bid on art.
+- The 100 Super Optimistic seats are Mission Sponsor's, counted within the 700 Club's 700.
+- The charity's shares are of the art sales and of the auction sales (not of the profit).
+- After a giveaway's free entries run out, "the longer you wait, the price goes up" is the
+  general ticket's price steps; VIP early entry stays one price.
+- Food vendors have no stars or ratings yet, and their fees aren't tracked.
 
 The client has answered most of the first questions. Still open:
 

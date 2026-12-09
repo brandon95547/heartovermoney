@@ -6,7 +6,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db, schema as s } from "@/db";
 import type { AdminState } from "@/components/admin-form";
-import { AdminError, adminActor, audit } from "@/lib/admin";
+import { AdminError, accountFrom, adminActor, audit } from "@/lib/admin";
 import { cents, checked, isUuid, text } from "@/lib/admin-forms";
 import { attempt, refreshSite, savePictures } from "@/lib/admin-run";
 import { fromEasternInput } from "@/lib/eastern";
@@ -26,13 +26,16 @@ export async function saveLot(_: AdminState, form: FormData): Promise<AdminState
     const buyNowCents = cents(form, "buyNow");
     const auctionStartsAt = fromEasternInput(form.get("startsAt"));
     const auctionEndsAt = fromEasternInput(form.get("endsAt"));
+    const listedAt = fromEasternInput(form.get("listedAt"));
+    const sellerId = await accountFrom(form, "seller");
     if (!isUuid(eventId) || !title || !maker || !description || retailValueCents == null || startingBidCents == null || !auctionStartsAt || !auctionEndsAt) {
       throw new AdminError("Fill in the event, title, maker, description, retail value, starting bid and the auction's start and end.");
     }
     if (auctionEndsAt <= auctionStartsAt) throw new AdminError("The auction has to end after it starts.");
+    if (listedAt && listedAt >= auctionStartsAt) throw new AdminError("List the lot before its bidding opens.");
     const added = await savePictures(form);
     const remove = new Set(form.getAll("removeImage").map(String));
-    const fields = { eventId, title, maker, description, quantityLabel, retailValueCents, startingBidCents, buyNowCents, auctionStartsAt, auctionEndsAt, isArt: checked(form, "isArt") };
+    const fields = { eventId, title, maker, description, quantityLabel, retailValueCents, startingBidCents, buyNowCents, auctionStartsAt, auctionEndsAt, listedAt, sellerId, isArt: checked(form, "isArt") };
     const id = form.get("id");
     if (isUuid(id)) {
       const [current] = await db.select({ images: s.lots.images, status: s.lots.status }).from(s.lots).where(eq(s.lots.id, id)).limit(1);

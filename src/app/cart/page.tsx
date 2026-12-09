@@ -7,7 +7,7 @@ import { Empty, PageHeader, Skeleton, buttonClass } from "@/components/ui";
 import { setCartQuantity } from "@/app/actions/shop";
 import { getUser } from "@/lib/dal";
 import { readGuestCart } from "@/lib/guest-cart";
-import { needsVip } from "@/lib/membership";
+import { VIP_FROM, needsVip } from "@/lib/membership";
 import { withNext } from "@/lib/next-path";
 import { money } from "@/lib/format";
 import { getCart, getGuestCart } from "@/lib/queries";
@@ -68,7 +68,7 @@ async function Cart() {
         <CheckoutForm totalLabel={money(total)} defaultAddress={user.shipAddress ?? ""} />
       ) : vipOnly ? (
         <div className="space-y-3 text-center">
-          <p className="text-sm text-muted">Art and early drops are for VIP members. Sign in as a VIP to check out, or become one from $25 a month.</p>
+          <p className="text-sm text-muted">Art and early drops are for VIP members. Sign in as a VIP to check out, or become one from {VIP_FROM} a month.</p>
           <Link href={withNext("/signin", "/cart")} className={buttonClass("black", "w-full")}>Sign in to check out</Link>
           <Link href={withNext("/membership", "/cart")} className="block text-sm font-semibold text-vip underline">See memberships</Link>
         </div>

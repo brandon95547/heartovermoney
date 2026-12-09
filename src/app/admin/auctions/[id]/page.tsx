@@ -68,7 +68,7 @@ async function Lot({ params }: { params: PageProps<"/admin/auctions/[id]">["para
           </AdminForm>
         </Section>
       )}
-      {lot.status !== "sold" && <LotForm lot={lot} events={await listEventsBrief()} />}
+      {lot.status !== "sold" && <LotForm lot={lot} seller={found.seller} events={await listEventsBrief()} />}
       {lot.status !== "sold" && bids.length === 0 && (
         <Section title="Delete">
           <AdminForm action={deleteLot} submit="Delete this lot" variant="danger" confirmText={`Delete “${lot.title}”?`}>

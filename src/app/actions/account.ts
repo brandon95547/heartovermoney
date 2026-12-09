@@ -2,13 +2,14 @@
 
 // The account: profile and membership.
 import bcrypt from "bcryptjs";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { getUser } from "@/lib/dal";
-import { CLUB_SEATS, TIERS, tierById } from "@/lib/membership";
+import { TIERS } from "@/lib/membership";
+import { seatProblem } from "@/lib/membership-seats";
 import { safeNext, withNext } from "@/lib/next-path";
 
 export type AccountState = { error?: string; ok?: string } | undefined;
@@ -69,12 +70,7 @@ export async function chooseTier(form: FormData) {
   const user = await signedIn(next ? withNext("/membership", next) : "/membership");
   const tier = TIERS.find((t) => t.id === form.get("tier"));
   if (!tier) return;
-  // The 700 Club has 700 seats; a member moving between club tiers keeps theirs.
-  if (tier.club && !tierById(user.membershipTier)?.club) {
-    const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(s.users)
-      .where(inArray(s.users.membershipTier, TIERS.filter((t) => t.club).map((t) => t.id)));
-    if (n >= CLUB_SEATS) redirect(`/membership?full=1${next ? `&next=${encodeURIComponent(next)}` : ""}`);
-  }
+  if (await seatProblem(tier.id, user.membershipTier)) redirect(`/membership?full=${tier.id}${next ? `&next=${encodeURIComponent(next)}` : ""}`);
   await db.update(s.users).set({ membershipTier: tier.id, membershipSince: new Date() }).where(eq(s.users.id, user.id));
   revalidatePath("/membership");
   revalidatePath("/profile");

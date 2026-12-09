@@ -64,6 +64,20 @@
       "when": 1793199765828,
       "tag": "0008_messenger",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796851381166,
+      "tag": "0009_jesse_notes_add",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796851388634,
+      "tag": "0010_jesse_notes_drop",
+      "breakpoints": true
     }
   ]
 }
