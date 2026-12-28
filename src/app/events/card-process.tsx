@@ -92,25 +92,26 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
   }
 
   return (
-    <form action={action} className="flex flex-1 flex-col px-6 pb-8 short:pb-3">
+    // On a phone on its side the arrows stand beside the step, so they stay above the bottom bar.
+    <form action={action} className="flex flex-1 flex-col px-6 pb-8 short:grid short:grid-cols-[auto_minmax(0,1fr)_auto] short:grid-rows-[auto_1fr_auto] short:gap-x-4 short:gap-y-2 short:pb-3">
       <input type="hidden" name="eventId" value={event.id} />
       <input type="hidden" name="favorite" value={favorite?.id ?? ""} />
       <input type="hidden" name="tagline" value={tagline} />
       <input type="hidden" name="fulfillment" value={ship ? "ship" : "pickup"} />
-      {forChat && <p className="text-center text-sm font-semibold">Register for the event with your collector card to open the Connections Messenger.</p>}
+      {forChat && <p className="short:col-span-full text-center text-sm font-semibold">Register for the event with your collector card to open the Connections Messenger.</p>}
 
-      <div className="flex flex-1 flex-col justify-center gap-8 short:gap-3">
+      <div className="flex flex-1 flex-col justify-center gap-8 short:col-start-2 short:row-start-2 short:gap-3">
         {step === "favorite" && (
           <>
             <div className="text-center">
-              <p className="text-xs uppercase tracking-widest text-white/70">Welcome to {event.title} · {event.place}</p>
+              <p className="text-xs uppercase tracking-widest text-white/70 short:tracking-normal">Welcome to {event.title} · {event.place}</p>
               <p className="text-xs text-white/70">{event.when}</p>
             </div>
-            <h1 className="text-center text-2xl font-bold uppercase">Select your favorite</h1>
-            <div className={`grid gap-3 short:mx-auto short:w-72 ${options.length === 3 ? "grid-cols-3" : options.length === 2 ? "mx-auto w-2/3 grid-cols-2" : "mx-auto w-1/3 grid-cols-1"}`}>
+            <h1 className="text-center text-2xl font-bold uppercase short:text-base">Select your favorite</h1>
+            <div className={`grid gap-3 short:mx-auto short:w-56 md:short:w-72 ${options.length === 3 ? "grid-cols-3" : options.length === 2 ? "mx-auto w-2/3 grid-cols-2" : "mx-auto w-1/3 grid-cols-1"}`}>
               {options.map((t) => <Card key={t.id} type={t} selected={favorite?.id === t.id} onSelect={() => pick(t)} />)}
             </div>
-            <p className="text-center text-sm font-semibold">This is the card you&apos;ll get at the door. Every card is a collector&apos;s item.</p>
+            <p className="text-center text-sm font-semibold short:text-xs">This is the card you&apos;ll get at the door. Every card is a collector&apos;s item.</p>
           </>
         )}
         {step === "joker" && (
@@ -178,14 +179,14 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
         )}
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between short:contents">
         <button type="button" aria-label="Back" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 disabled:opacity-30"><ArrowLeft className="size-5" /></button>
-        <span className="flex gap-2" aria-label={`Step ${index + 1} of ${steps.length}`}>
+          className="short:sticky short:top-[35svh] short:col-start-1 short:row-start-2 short:self-start flex h-12 w-12 items-center justify-center rounded-full bg-white/15 disabled:opacity-30"><ArrowLeft className="size-5" /></button>
+        <span className="flex justify-center gap-2 short:col-start-2 short:row-start-3" aria-label={`Step ${index + 1} of ${steps.length}`}>
           {steps.map((s, i) => <span key={s} className={`size-1.5 rounded-full ${i === index ? "bg-white" : "bg-white/40"}`} />)}
         </span>
         <button type="button" aria-label="Next" disabled={!canGoOn} onClick={next}
-          className="flex h-12 w-20 items-center justify-center rounded-full bg-white/70 text-ink disabled:opacity-30"><ArrowRight className="size-5" /></button>
+          className="short:sticky short:top-[35svh] short:col-start-3 short:row-start-2 short:self-start flex h-12 w-20 items-center justify-center rounded-full bg-white/70 text-ink disabled:opacity-30"><ArrowRight className="size-5" /></button>
       </div>
     </form>
   );
