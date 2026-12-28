@@ -14,6 +14,7 @@ import { getCity, listArtworks, listCities, listOpenLots } from "@/lib/queries";
 export default function HomePage() {
   return (
     <main className="px-5 pb-8">
+      <h1 className="sr-only">Heart Over Money</h1>
       <div className="grid grid-cols-[2.5rem_1fr_2.5rem] items-center py-6">
         <Suspense fallback={<SiteMenuFallback />}><SiteMenu /></Suspense>
         <Link href="/" aria-label="Heart Over Money home" className="justify-self-center"><Logo size={66} /></Link>

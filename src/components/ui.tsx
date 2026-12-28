@@ -11,7 +11,7 @@ const BUTTON = {
 
 // The pill buttons of the designs ("Buy Now", "Place order", "SIGN IN").
 export function buttonClass(variant: keyof typeof BUTTON = "primary", extra = "") {
-  return `inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:bg-mist disabled:text-white ${BUTTON[variant]} ${extra}`;
+  return `inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:bg-mist disabled:text-muted ${BUTTON[variant]} ${extra}`;
 }
 
 // "‹  BUY NOW": back link on the left (or `left`, e.g. ☰ on a section's homepage), the
@@ -52,7 +52,7 @@ export function Field({ label, ...props }: { label: string } & React.InputHTMLAt
     <label className="block">
       <span className="sr-only">{label}</span>
       <input {...props} placeholder={props.placeholder ?? label}
-        className="h-14 w-full rounded-md bg-fog px-5 text-sm outline-none ring-ink/20 placeholder:text-muted focus:ring-2" />
+        className="h-14 w-full rounded-md bg-fog px-5 text-base outline-none ring-ink/20 placeholder:text-muted focus:ring-2" />
     </label>
   );
 }

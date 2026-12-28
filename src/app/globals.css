@@ -13,8 +13,8 @@
   --color-muted: #6b6870;    /* secondary text */
   --color-line: #dedfe1;     /* dividers */
   --color-vip: #5528e0;      /* charity, VIP */
-  --color-go: #1f8f3a;       /* progress, success */
-  --color-alert: #d93025;    /* time left, errors */
+  --color-go: #19722e;       /* progress, success */
+  --color-alert: #b9271d;    /* time left, errors */
 }
 
 /* A window too short for full-size bars: a phone on its side. */

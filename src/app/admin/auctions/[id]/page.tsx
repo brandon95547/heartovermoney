@@ -54,7 +54,7 @@ async function Lot({ params }: { params: PageProps<"/admin/auctions/[id]">["para
                     confirmText={`Remove @${b.username}'s ${money(b.amountCents)} bid?`}>
                     <input type="hidden" name="bidId" value={b.id} />
                     <input name="reason" required maxLength={300} placeholder="Why" aria-label="Why"
-                      className="h-8 w-28 rounded-md bg-fog px-2 text-xs outline-none" />
+                      className="h-8 w-28 rounded-md bg-fog px-2 text-base outline-none" />
                   </AdminForm>
                 )}
               </li>

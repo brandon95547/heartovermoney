@@ -34,7 +34,7 @@ async function Tickets({ params, searchParams }: { params: PageProps<"/events/[s
       <PageHeader title="Tickets" back={`/events/${slug}`} />
       <div className="space-y-5 p-5">
         <div>
-          <h1 className="text-xl font-bold">{event.title} · {cityName}</h1>
+          <h2 className="text-xl font-bold">{event.title} · {cityName}</h2>
           <p className="text-sm text-muted">{eventDate(event.startsAt)} · {event.venue}</p>
         </div>
         {ticket ? (

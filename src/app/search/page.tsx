@@ -18,7 +18,7 @@ export default function SearchPage(props: PageProps<"/search">) {
     <main>
       <PageHeader title="Search" />
       <div className="p-5">
-        <Suspense fallback={<input name="q" placeholder="Search" className="mb-6 h-12 w-full rounded-full bg-fog pl-11 pr-4 text-sm outline-none" />}>
+        <Suspense fallback={<input name="q" placeholder="Search" className="mb-6 h-12 w-full rounded-full bg-fog pl-11 pr-4 text-base outline-none" />}>
           <SearchForm searchParams={props.searchParams} />
         </Suspense>
         <Suspense fallback={<Skeleton className="h-64" />}><Results searchParams={props.searchParams} /></Suspense>
@@ -53,7 +53,7 @@ async function SearchForm({ searchParams }: { searchParams: SP }) {
       <div className="relative">
         <SearchIcon className="absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" />
         <input name="q" defaultValue={q} placeholder={posts ? "Posts, people, events, stories" : "Art, artists, collections"} autoFocus aria-label="Search"
-          className="h-12 w-full rounded-full bg-fog pl-11 pr-4 text-sm outline-none focus:ring-2 focus:ring-ink/20" />
+          className="h-12 w-full rounded-full bg-fog pl-11 pr-4 text-base outline-none focus:ring-2 focus:ring-ink/20" />
       </div>
       {posts ? (
         <p className="text-xs text-muted">Searching Posts. <Link href={q ? `/search?q=${encodeURIComponent(q)}` : "/search"} className="font-semibold underline">Search products instead</Link></p>

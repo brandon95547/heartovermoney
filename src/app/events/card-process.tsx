@@ -21,8 +21,9 @@ type JokerChoice = "kept" | "gift_card";
 
 function Card({ type, selected, onSelect }: { type: CardType; selected: boolean; onSelect: () => void }) {
   return (
-    <button type="button" onClick={onSelect} aria-pressed={selected} aria-label={`${type.name} card`}
+    <button type="button" onClick={onSelect} aria-pressed={selected}
       className={`block w-full rounded-md transition-transform ${selected ? "scale-105 ring-4 ring-white" : "brightness-90"}`}>
+      <span className="sr-only">{type.name} card</span>
       <CardFace type={type} corners sizes="(max-width: 768px) 30vw, 200px" className="bg-white text-ink" />
     </button>
   );
@@ -165,7 +166,7 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
                 </button>
               ))}
             </div>
-            {ship && <textarea name="address" rows={3} defaultValue={shipAddress} placeholder="Shipping address" className="w-full rounded-md bg-white p-4 text-sm text-ink outline-none" />}
+            {ship && <textarea name="address" rows={3} defaultValue={shipAddress} aria-label="Shipping address" placeholder="Shipping address" className="w-full rounded-md bg-white p-4 text-base text-ink outline-none" />}
             {event.terms && (
               <details className="text-xs text-white/70">
                 <summary className="cursor-pointer text-center">Registering means you agree to the event&apos;s <span className="underline">terms</span>.</summary>
@@ -183,7 +184,7 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
       <div className="flex items-center justify-between short:contents">
         <button type="button" aria-label="Back" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}
           className="short:sticky short:top-[35svh] short:col-start-1 short:row-start-2 short:self-start flex h-12 w-12 items-center justify-center rounded-full bg-white/15 disabled:opacity-30"><ArrowLeft className="size-5" /></button>
-        <span className="flex justify-center gap-2 short:col-start-2 short:row-start-3" aria-label={`Step ${index + 1} of ${steps.length}`}>
+        <span className="flex justify-center gap-2 short:col-start-2 short:row-start-3" role="img" aria-label={`Step ${index + 1} of ${steps.length}`}>
           {steps.map((s, i) => <span key={s} className={`size-1.5 rounded-full ${i === index ? "bg-white" : "bg-white/40"}`} />)}
         </span>
         <button type="button" aria-label="Next" disabled={!canGoOn} onClick={next}

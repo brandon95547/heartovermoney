@@ -24,7 +24,7 @@ export function ContactForm({ name, email }: { name: string; email: string }) {
       <label className="block">
         <span className="sr-only">Message</span>
         <textarea name="message" rows={6} required minLength={10} maxLength={4000} defaultValue={f.message} placeholder="Your message"
-          className="w-full rounded-md bg-fog p-5 text-sm outline-none placeholder:text-muted focus:ring-2 focus:ring-ink/20" />
+          className="w-full rounded-md bg-fog p-5 text-base outline-none placeholder:text-muted focus:ring-2 focus:ring-ink/20" />
       </label>
       <input name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
       {state?.error && <p role="alert" className="text-sm text-alert">{state.error}</p>}

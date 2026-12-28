@@ -20,6 +20,7 @@ export function PhotoWall({ photos, viewer, back, postHref }: {
 }) {
   return (
     <>
+      <h1 className="sr-only">Photo wall</h1>
       <AutoRefresh seconds={8} />
       <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between p-4">
         <Link href={back.href} aria-label={back.label} className="rounded-full bg-black/40 p-2"><ChevronLeft className="size-5" /></Link>

@@ -4,7 +4,7 @@ import { changePassword, updatePreferences, updateProfile } from "@/app/actions/
 import { buttonClass } from "@/components/ui";
 import { useKeptForm } from "@/lib/use-kept-form";
 
-const input = "h-12 w-full rounded-md bg-fog px-4 text-sm outline-none focus:ring-2 focus:ring-ink/20";
+const input = "h-12 w-full rounded-md bg-fog px-4 text-base outline-none focus:ring-2 focus:ring-ink/20";
 const label = "mb-1 block text-xs font-semibold uppercase tracking-wider text-muted";
 
 function Result({ state }: { state: { error?: string; ok?: string } | undefined }) {
@@ -23,7 +23,7 @@ export function ProfileForm({ displayName, tagline, shipAddress }: { displayName
         <input name="tagline" defaultValue={tagline} maxLength={80} placeholder="e.g. joyful enthusiast" className={input} /></label>
       <label className="block"><span className={label}>Shipping address</span>
         <textarea name="shipAddress" defaultValue={shipAddress} rows={3} maxLength={300} placeholder="Used when you have art or a card shipped"
-          className="w-full rounded-md bg-fog p-4 text-sm outline-none focus:ring-2 focus:ring-ink/20" /></label>
+          className="w-full rounded-md bg-fog p-4 text-base outline-none focus:ring-2 focus:ring-ink/20" /></label>
       <Result state={state} />
       <button disabled={pending} className={buttonClass("black", "w-full")}>{pending ? "Saving…" : "Save"}</button>
     </form>

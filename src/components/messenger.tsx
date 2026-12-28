@@ -171,7 +171,7 @@ export function Composer({ to }: { to: string }) {
           <label className="flex-1">
             <span className="sr-only">Message</span>
             <input name="body" required maxLength={2000} autoComplete="off" placeholder="Message…"
-              className="h-12 w-full rounded-full bg-fog px-5 text-[15px] outline-none focus:ring-2 focus:ring-ink/20" />
+              className="h-12 w-full rounded-full bg-fog px-5 text-base outline-none focus:ring-2 focus:ring-ink/20" />
           </label>
           <button disabled={pending} aria-label="Send" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-ink text-white disabled:opacity-60">
             <ArrowUp className="size-5" strokeWidth={2} />

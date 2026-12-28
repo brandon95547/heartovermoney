@@ -32,7 +32,7 @@ async function CheckIn({ searchParams }: { searchParams: PageProps<"/admin/check
     <div className="space-y-6">
       <form action="/admin/check-in" className="flex gap-3">
         <input name="code" defaultValue={code} placeholder="Ticket or card code" aria-label="Ticket or card code" autoCapitalize="characters"
-          className="h-12 min-w-0 flex-1 rounded-md bg-fog px-4 font-mono text-sm uppercase outline-none focus:ring-2 focus:ring-ink/20" />
+          className="h-12 min-w-0 flex-1 rounded-md bg-fog px-4 font-mono text-base uppercase outline-none focus:ring-2 focus:ring-ink/20" />
         <button className={buttonClass("black")}>Find</button>
       </form>
       {code && !found && !ticket && <Empty>No ticket or registered card has the code {code.toUpperCase()}.</Empty>}

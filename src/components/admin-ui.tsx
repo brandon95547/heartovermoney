@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { toEasternInput } from "@/lib/eastern";
 
-const box = "w-full rounded-md bg-fog px-4 text-sm outline-none focus:ring-2 focus:ring-ink/20";
+const box = "w-full rounded-md bg-fog px-4 text-base outline-none focus:ring-2 focus:ring-ink/20";
 
 function Label({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (

@@ -34,7 +34,7 @@ async function Giveaway({ params }: { params: PageProps<"/giveaways/[slug]">["pa
     <div className="space-y-5 p-5">
       <div>
         <p className="text-xs font-bold uppercase tracking-widest text-vip">From {g.partner}</p>
-        <h1 className="text-2xl font-bold leading-tight">{left ? "Your free VIP early entry" : "The giveaway is over"}</h1>
+        <h2 className="text-2xl font-bold leading-tight">{left ? "Your free VIP early entry" : "The giveaway is over"}</h2>
         <p className="mt-1 text-sm text-muted">{g.eventTitle} · {g.cityName} · {eventDate(g.startsAt)}</p>
       </div>
       {left ? (

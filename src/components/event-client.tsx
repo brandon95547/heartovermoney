@@ -42,7 +42,7 @@ export function LikeButton({ photoId, slug, liked, count }: { photoId: string; s
   const [state, setOptimistic] = useOptimistic({ liked, count });
   const [, start] = useTransition();
   return (
-    <button type="button" aria-pressed={state.liked} aria-label={state.liked ? "Unlike" : "Like"}
+    <button type="button" aria-pressed={state.liked} aria-label={`Like, ${state.count.toLocaleString("en-US")}`}
       onClick={() => start(async () => {
         setOptimistic({ liked: !state.liked, count: state.count + (state.liked ? -1 : 1) });
         await toggleLike(photoId, slug);
@@ -136,12 +136,15 @@ export function PhotoForm({ slug }: { slug: string }) {
         <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required className="sr-only"
           onChange={(e) => { const f = e.target.files?.[0]; setPreview(f ? URL.createObjectURL(f) : null); }} />
       </label>
-      <input name="caption" maxLength={200} placeholder="Say something about it"
-        className="h-12 w-full rounded-md bg-fog px-4 text-sm outline-none focus:ring-2 focus:ring-ink/20" />
+      <label className="block">
+        <span className="sr-only">Caption</span>
+        <input name="caption" maxLength={200} placeholder="Say something about it"
+          className="h-12 w-full rounded-md bg-fog px-4 text-base outline-none focus:ring-2 focus:ring-ink/20" />
+      </label>
       <label className="block">
         <span className="sr-only">Hashtags</span>
         <input name="hashtags" maxLength={200} placeholder="#hashtags, e.g. #healing #love" autoCapitalize="none"
-          className="h-12 w-full rounded-md bg-fog px-4 text-sm outline-none focus:ring-2 focus:ring-ink/20" />
+          className="h-12 w-full rounded-md bg-fog px-4 text-base outline-none focus:ring-2 focus:ring-ink/20" />
         <span className="mt-1 block text-xs text-muted">Up to eight. The event&apos;s own tag is added for you.</span>
       </label>
       <Message state={state} />

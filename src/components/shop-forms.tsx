@@ -65,7 +65,7 @@ export function LotActions({ lotId, canBuyNow, canBid, minBidDollars, buyNowLabe
             <span className="mr-1 font-semibold">$</span>
             <span className="sr-only">Your bid in dollars</span>
             <input ref={amount} name="amount" type="number" inputMode="numeric" min={minBidDollars} step="25" defaultValue={minBidDollars} required
-              className="w-full bg-transparent text-sm font-semibold outline-none" />
+              className="w-full bg-transparent text-base font-semibold outline-none" />
           </label>
           <button disabled={bidding} className={buttonClass("black")}>{bidding ? "Bidding…" : "Bid"}</button>
         </form>
@@ -84,7 +84,7 @@ export function CheckoutForm({ totalLabel, defaultAddress, guest = false }: { to
       {guest && (
         <label className="block">
           <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted">Email for your receipt</span>
-          <input name="email" type="email" autoComplete="email" required className="h-12 w-full rounded-md bg-fog px-4 text-sm outline-none focus:ring-2 focus:ring-ink/20" />
+          <input name="email" type="email" autoComplete="email" required className="h-12 w-full rounded-md bg-fog px-4 text-base outline-none focus:ring-2 focus:ring-ink/20" />
         </label>
       )}
       <fieldset className="grid grid-cols-2 gap-3">
@@ -99,7 +99,7 @@ export function CheckoutForm({ totalLabel, defaultAddress, guest = false }: { to
       {ship && (
         <label className="block">
           <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted">Shipping address</span>
-          <textarea name="address" rows={3} required defaultValue={defaultAddress} className="w-full rounded-md bg-fog p-4 text-sm outline-none focus:ring-2 focus:ring-ink/20" />
+          <textarea name="address" rows={3} required defaultValue={defaultAddress} className="w-full rounded-md bg-fog p-4 text-base outline-none focus:ring-2 focus:ring-ink/20" />
         </label>
       )}
       <Message state={state} />
