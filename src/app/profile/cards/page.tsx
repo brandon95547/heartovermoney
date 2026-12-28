@@ -1,5 +1,5 @@
-// My Cards: the guest's tickets, each with its door QR, and every collector card claimed through
-// the card process, its event, and where it stands: waiting at the door (with the code to show
+// My Cards: every collector card claimed through the card process (first, since someone already
+// registered is sent here from /events), then the guest's tickets, each with its door QR. A card shows its event and where it stands: waiting at the door (with the code to show
 // there), in the mail, or handed over.
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -28,7 +28,7 @@ async function Cards() {
   const [cards, tickets] = await Promise.all([listMyCards(user.id), listMyTickets(user.id)]);
   const ticketQrs = await Promise.all(tickets.map((t) => (t.checkedInAt ? null : checkInQr(t.code, 132))));
   const ticketList = tickets.length > 0 && (
-    <ul className="space-y-4 px-5 pt-5">
+    <ul className="space-y-4 px-5 pt-5 pb-5">
       {tickets.map((t, i) => (
         <li key={t.code}>
           <TicketPass ticket={t} qr={ticketQrs[i]}>
@@ -53,8 +53,7 @@ async function Cards() {
   const qrs = await Promise.all(cards.map((c) => (c.fulfillment === "pickup" && !c.checkedInAt ? checkInQr(c.code, 132) : null)));
   return (
     <>
-      {ticketList}
-      <ul className="space-y-4 p-5">
+      <ul className="space-y-4 px-5 pt-5">
         {cards.map((c, i) => {
           const status = c.checkedInAt
             ? `Handed over ${c.checkedInAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })}`
@@ -84,6 +83,8 @@ async function Cards() {
           );
         })}
       </ul>
+      {ticketList}
+      {!ticketList && <div className="h-5" />}
     </>
   );
 }

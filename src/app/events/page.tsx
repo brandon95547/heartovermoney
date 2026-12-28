@@ -1,6 +1,6 @@
 // heartovermoney.com/events, the link on the cards handed out before an event: the card process
 // for the next event. One event runs at a time. Signing in comes first (development overview
-// page 2); someone already registered goes on to the event itself.
+// page 2); someone already registered goes to their card.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -37,7 +37,7 @@ async function Registration({ searchParams }: { searchParams: PageProps<"/events
   }
   const forChat = (await searchParams).for === "chat";
   const user = await requireUser(forChat ? "/chat" : "/events");
-  if (await getRegistration(event.id, user.id)) redirect(forChat ? "/chat" : `/events/${event.slug}`);
+  if (await getRegistration(event.id, user.id)) redirect(forChat ? "/chat" : "/profile/cards");
   const options = await listCardOptions(event.id);
   return (
     <CardProcess

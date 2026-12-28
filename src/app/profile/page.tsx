@@ -53,8 +53,8 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profile">["
       <nav className="divide-y divide-line border-y border-line">
         {link("/vault", "Vault", "Your collection")}
         {link("/profile/cards", "My cards", "Cards and tickets")}
-        {link("/membership", "Membership", tier ? tier.name : "Join")}
-        {link("/events", "The next event")}
+        {link("/membership", "Membership", superOptimistic ? undefined : tier ? tier.name : "Join")}
+        {link("/posts", "The next event")}
         {user.role === "admin" && link("/admin", "Admin panel", "Staff")}
         {user.role === "admin" && link("/admin/check-in", "Door check-in", "Staff")}
       </nav>
