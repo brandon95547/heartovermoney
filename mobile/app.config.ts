@@ -26,6 +26,8 @@ const config: ExpoConfig = {
     "expo-notifications",
   ],
   experiments: { typedRoutes: false },
+  // The project on Expo that makes the builds and sends the notifications.
+  extra: { eas: { projectId: "c80a8cac-e457-48af-b875-8880a3bab1f4" } },
 };
 
 export default config;

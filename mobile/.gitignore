@@ -5,3 +5,4 @@ android/
 dist/
 .env.local
 node_modules/
+!.env.development

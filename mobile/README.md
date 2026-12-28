@@ -36,12 +36,20 @@ The app reads screens and sends actions through `/api/app` (see `docs/adr/0002-a
 Paying for something, the documents and the admin panel open on the website, in a sheet over the
 app, already signed in.
 
+## Builds
+
+Expo makes them in the cloud, from the committed code (`npx eas-cli@latest login` first). They are
+set up in `eas.json`; the first two talk to the test site.
+
+- `npx eas-cli@latest build -p ios --profile simulator`: for the simulator; needs no Apple account.
+- `--profile phone`: for registered iPhones and iPads.
+- `--profile production`: for the App Store.
+
 ## Before a build for the App Store
 
-- An Expo account for cloud builds, with its project id, which notifications need too.
 - An Apple Developer account, and on the server `APPLE_APP_ID` and `APPLE_SERVICE_ID` for Sign in
   with Apple (see `.env.example`).
-- `EXPO_PUBLIC_SITE_URL` set to the live website, with this version of the website running there.
+- This version of the website running on the live site, which the `production` build talks to.
 - A real iPhone, to try notifications, the camera, and signing in with Apple and Google.
 - When someone deletes their account, Sign in with Apple should be revoked too. That needs Apple's
   private key, and isn't built yet.
