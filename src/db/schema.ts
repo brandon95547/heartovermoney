@@ -143,7 +143,7 @@ export const events = pgTable("events", {
   description: text("description").notNull(),
   costCents: integer("cost_cents").notNull(),
   // Shares of the art sales and of the auction sales given to the event's charity, in percent.
-  artCharityPercent: integer("art_charity_percent").notNull().default(50),
+  artCharityPercent: integer("art_charity_percent").notNull().default(20),
   auctionCharityPercent: integer("auction_charity_percent").notNull().default(50),
   charityName: text("charity_name").notNull(),
   hostName: text("host_name").notNull(),

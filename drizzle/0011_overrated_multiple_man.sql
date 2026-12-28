@@ -1,0 +1,1 @@
+ALTER TABLE "events" ALTER COLUMN "art_charity_percent" SET DEFAULT 20;

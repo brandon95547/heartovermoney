@@ -142,8 +142,8 @@ async function main() {
   const event = (await db.insert(s.events).values({
     slug: "charlotte-art-charity", title: "Art + Charity", cityId: c.charlotte.id,
     startsAt: new Date(Date.now() + 3 * day), venue: "Uptown Charlotte",
-    description: "An evening of worship, music and art. Every limited-edition piece and auction lot sold tonight is recorded on the scoreboard, and half of each sale goes to tonight's charity.",
-    costCents: 1_000_000, artCharityPercent: 50, auctionCharityPercent: 50, charityName: "Charlotte Mission Partners", hostName: "Heart Over Money",
+    description: "An evening of worship, music and art. Every limited-edition piece and auction lot sold tonight is recorded on the scoreboard, and a share of each sale goes to tonight's charity.",
+    costCents: 1_000_000, artCharityPercent: 20, auctionCharityPercent: 50, charityName: "Charlotte Mission Partners", hostName: "Heart Over Money",
     sponsors: [{ name: "Good News Shoes" }, { name: "Natural Fabric" }, { name: "JSF Artwork" }],
     documents: [
       { name: "Event plan.txt", url: "/documents/charlotte-event-plan.txt" },
@@ -151,7 +151,7 @@ async function main() {
     ],
     terms: [
       "This is a public event contract: every ticket, plate, product and piece of art sold for the event is counted on the scoreboard as it happens.",
-      "Half of every art sale and every auction sale goes to Charlotte Mission Partners. The rest covers the event's cost and sends the mission to the next city.",
+      "Of every art sale, 80% goes to the artist and 20% to Charlotte Mission Partners. Half of every auction sale goes to Charlotte Mission Partners.",
       "Limited-edition art is for VIP members. Each piece is numbered, never reprinted in its size or format, and comes with a certificate of authenticity.",
       "Collector cards are claimed at the door with the code in My Cards, or mailed to the address given when registering.",
     ].join("\n"),

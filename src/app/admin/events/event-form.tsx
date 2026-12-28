@@ -26,7 +26,7 @@ export function EventForm({ event, cities }: { event?: Event; cities: { id: stri
         <TextField label="Charity" name="charityName" required maxLength={120} defaultValue={event?.charityName} />
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <TextField label="Charity's share of art sales %" name="artCharityPercent" type="number" min={0} max={100} required defaultValue={event?.artCharityPercent ?? 50} />
+        <TextField label="Charity's share of art sales %" name="artCharityPercent" type="number" min={0} max={100} required defaultValue={event?.artCharityPercent ?? 20} />
         <TextField label="Charity's share of auction sales %" name="auctionCharityPercent" type="number" min={0} max={100} required defaultValue={event?.auctionCharityPercent ?? 50} />
       </div>
       <div className="grid grid-cols-2 gap-3">
