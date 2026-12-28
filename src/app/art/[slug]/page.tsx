@@ -1,6 +1,7 @@
 // Art detail (screen design pages 25–26): photos, stock, price, artist, Add to cart, and what
 // makes it collectible — its edition, certificate, city and film. Anyone can look; only VIPs
 // can buy art (a guest is sent to sign in, a member to Membership, and both come back here).
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -11,6 +12,12 @@ import { getUser } from "@/lib/dal";
 import { kindLabel, money } from "@/lib/format";
 import { VIP_FROM, needsVip } from "@/lib/membership";
 import { filmForCity, getArtwork } from "@/lib/queries";
+
+export async function generateMetadata({ params }: PageProps<"/art/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const found = await getArtwork(slug);
+  return found ? { title: found.title, description: found.description } : {};
+}
 
 export default function ArtPage(props: PageProps<"/art/[slug]">) {
   return (

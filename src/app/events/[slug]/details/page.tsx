@@ -1,6 +1,7 @@
 // Event details (screen design page 11): sponsors and Tonight's Scoreboard: what was given,
 // what it cost, what came in, and every limited-edition sale. VIPs' names are shown only to
 // other VIPs; everyone else sees them masked.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -12,6 +13,12 @@ import { money } from "@/lib/format";
 import { isVipMember } from "@/lib/membership";
 import { getEvent, getScoreboard, listEventSales } from "@/lib/queries";
 import { EventHeading } from "../event-heading";
+
+export async function generateMetadata({ params }: PageProps<"/events/[slug]/details">): Promise<Metadata> {
+  const { slug } = await params;
+  const found = await getEvent(slug);
+  return found ? { title: `Scoreboard: ${found.event.title}` } : {};
+}
 
 export default function EventDetailsPage(props: PageProps<"/events/[slug]/details">) {
   return (

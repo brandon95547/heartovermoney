@@ -1,9 +1,16 @@
 // One event's photo wall, opened from the photos on its Overview.
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PhotoWall } from "@/components/photo-wall";
 import { getUser } from "@/lib/dal";
 import { getEvent, listPhotos } from "@/lib/queries";
+
+export async function generateMetadata({ params }: PageProps<"/events/[slug]/photos">): Promise<Metadata> {
+  const { slug } = await params;
+  const found = await getEvent(slug);
+  return found ? { title: `Photo wall: ${found.event.title}` } : {};
+}
 
 export default function PhotoWallPage(props: PageProps<"/events/[slug]/photos">) {
   return (

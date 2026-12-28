@@ -1,6 +1,7 @@
 // A film or story (laid out like screen design pages 19–20): the film, its kind, title and
 // date, what it's about, and the city and collection it belongs to. Until a film is published
 // it says it premieres soon rather than linking nowhere.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -10,6 +11,12 @@ import { ShareButton } from "@/components/event-client";
 import { PageHeader, Skeleton, buttonClass } from "@/components/ui";
 import { filmKindLabel } from "@/lib/format";
 import { getFilm } from "@/lib/queries";
+
+export async function generateMetadata({ params }: PageProps<"/films/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const found = await getFilm(slug);
+  return found ? { title: found.title } : {};
+}
 
 export default function FilmPage(props: PageProps<"/films/[slug]">) {
   return (

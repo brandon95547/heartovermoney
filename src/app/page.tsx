@@ -1,5 +1,6 @@
 // Products home (screen design page 24): new works by the artists you follow, auction lots
 // ending soon, and each city's collection. ☰ opens the site menu.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/logo";
@@ -10,6 +11,8 @@ import { Skeleton, SectionLabel } from "@/components/ui";
 import { getContent } from "@/lib/content";
 import { getUser } from "@/lib/dal";
 import { getCity, listArtworks, listCities, listOpenLots } from "@/lib/queries";
+
+export const metadata: Metadata = { title: { absolute: "Heart Over Money: limited-edition art that funds the next outreach" } };
 
 export default function HomePage() {
   return (

@@ -2,6 +2,7 @@
 // city, date, artist, the collection's story and song, and a QR code to the city's story. Its
 // code is the piece's permanent ID. Anyone can open it to check a piece is genuine; who owns
 // it is shown only to the owner, and the ownership record follows the piece.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -14,6 +15,12 @@ import { getUser } from "@/lib/dal";
 import { kindLabel } from "@/lib/format";
 import { filmForCity, getCertificate } from "@/lib/queries";
 import { siteUrl } from "@/lib/site";
+
+export async function generateMetadata({ params }: PageProps<"/certificates/[code]">): Promise<Metadata> {
+  const { code } = await params;
+  const found = await getCertificate(decodeURIComponent(code));
+  return found ? { title: `Certificate ${found.code}` } : {};
+}
 
 export default function CertificatePage(props: PageProps<"/certificates/[code]">) {
   return (

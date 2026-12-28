@@ -1,5 +1,6 @@
 // A city's permanent story page: where its collection came from. Certificates' QR codes
 // lead here.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -8,6 +9,12 @@ import { ArtImage } from "@/components/art-image";
 import { ArtworkCard } from "@/components/cards";
 import { Empty, PageHeader, SectionLabel, Skeleton } from "@/components/ui";
 import { filmForCity, getCity, listArtworks } from "@/lib/queries";
+
+export async function generateMetadata({ params }: PageProps<"/cities/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const found = await getCity(slug);
+  return found ? { title: `${found.name}, ${found.state}` } : {};
+}
 
 export default function CityPage(props: PageProps<"/cities/[slug]">) {
   return (

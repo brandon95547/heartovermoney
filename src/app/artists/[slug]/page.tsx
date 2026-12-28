@@ -1,5 +1,6 @@
 // An artist: who they are, their pieces across the cities, and Follow, which puts their new
 // works first on the Products home ("New Works by Artists You Follow", screen design page 24).
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -9,6 +10,12 @@ import { Empty, PageHeader, SectionLabel, Skeleton, buttonClass } from "@/compon
 import { getUser } from "@/lib/dal";
 import { withNext } from "@/lib/next-path";
 import { getArtist, listArtworks } from "@/lib/queries";
+
+export async function generateMetadata({ params }: PageProps<"/artists/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const found = await getArtist(slug);
+  return found ? { title: found.name } : {};
+}
 
 export default function ArtistPage(props: PageProps<"/artists/[slug]">) {
   return (

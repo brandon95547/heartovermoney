@@ -4,6 +4,7 @@
 // with + on top for a signed-in guest to post one. Beside them, as in the design, the event
 // contract's progress, links to the scoreboard and the menu, its story and its documents.
 // Swiping right to left opens the scoreboard too.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -20,6 +21,12 @@ import { EventHeading } from "./event-heading";
 
 // Side by side where both fit, one under the other where they don't.
 const more = "h-10 min-w-fit flex-1 whitespace-nowrap px-4 text-xs";
+
+export async function generateMetadata({ params }: PageProps<"/events/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const found = await getEvent(slug);
+  return found ? { title: `${found.event.title}, ${found.cityName}` } : {};
+}
 
 export default function EventOverviewPage(props: PageProps<"/events/[slug]">) {
   return (

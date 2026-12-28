@@ -1,7 +1,9 @@
 // Read queries for pages. Server-only. Each starts with `connection()`: these reads are per
 // request (stock, bids and sales change constantly), so they never run while the build
-// prerenders pages, and the site builds without a database.
+// prerenders pages, and the site builds without a database. The single-item reads are wrapped in
+// cache(), so a page and its title share one read.
 import "server-only";
+import { cache } from "react";
 import { connection } from "next/server";
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
@@ -40,7 +42,7 @@ export async function listArtworks(opts: { followedBy?: string; citySlug?: strin
   return q.orderBy(desc(s.artworks.createdAt), asc(s.artworks.title)).limit(opts.limit ?? 50);
 }
 
-export async function getArtwork(slug: string) {
+export const getArtwork = cache(async (slug: string) => {
   await connection();
   const [row] = await db.select({
     ...artworkCard, description: s.artworks.description, artistBio: s.artists.bio, cityState: s.cities.state,
@@ -50,7 +52,7 @@ export async function getArtwork(slug: string) {
     .innerJoin(s.cities, eq(s.cities.id, s.artworks.cityId))
     .where(eq(s.artworks.slug, slug)).limit(1);
   return row ?? null;
-}
+});
 
 const lotCard = {
   id: s.lots.id, title: s.lots.title, maker: s.lots.maker, images: s.lots.images, status: s.lots.status,
@@ -79,7 +81,7 @@ export async function listLots() {
     .where(listed).orderBy(asc(s.lots.auctionEndsAt));
 }
 
-export async function getLot(id: string) {
+export const getLot = cache(async (id: string) => {
   await connection();
   if (!/^[0-9a-f-]{36}$/.test(id)) return null;
   const [row] = await db.select({
@@ -91,15 +93,15 @@ export async function getLot(id: string) {
     .innerJoin(s.cities, eq(s.cities.id, s.events.cityId))
     .where(and(eq(s.lots.id, id), listed)).limit(1);
   return row ?? null;
-}
+});
 
-export async function getEvent(slug: string) {
+export const getEvent = cache(async (slug: string) => {
   await connection();
   const [ev] = await db.select({
     event: s.events, cityName: s.cities.name, cityState: s.cities.state, citySlug: s.cities.slug,
   }).from(s.events).innerJoin(s.cities, eq(s.cities.id, s.events.cityId)).where(eq(s.events.slug, slug)).limit(1);
   return ev ?? null;
-}
+});
 
 // The event being promoted: the next to start, or the one on now (for a day after it starts).
 // One event runs at a time.
@@ -319,13 +321,13 @@ export async function listCities() {
   return db.select().from(s.cities).orderBy(asc(s.cities.visitedOn));
 }
 
-export async function getCity(slug: string) {
+export const getCity = cache(async (slug: string) => {
   await connection();
   const [city] = await db.select().from(s.cities).where(eq(s.cities.slug, slug)).limit(1);
   return city ?? null;
-}
+});
 
-export async function getCertificate(code: string) {
+export const getCertificate = cache(async (code: string) => {
   await connection();
   const [row] = await db.select({
     editionId: s.editions.id, ownerId: s.editions.ownerId, status: s.editions.status, statusNote: s.editions.statusNote,
@@ -342,7 +344,7 @@ export async function getCertificate(code: string) {
     .innerJoin(s.cities, eq(s.cities.id, s.artworks.cityId))
     .where(eq(s.editions.certificateCode, code)).limit(1);
   return row ?? null;
-}
+});
 
 export async function listVault(userId: string) {
   await connection();
@@ -450,7 +452,7 @@ export async function search(term: string, filters: SearchFilters = {}) {
   return { artworks, lots, cities, artists };
 }
 
-export async function getArtist(slug: string, viewerId?: string) {
+export const getArtist = cache(async (slug: string, viewerId?: string) => {
   await connection();
   const [row] = await db.select({
     id: s.artists.id, slug: s.artists.slug, name: s.artists.name, bio: s.artists.bio,
@@ -460,7 +462,7 @@ export async function getArtist(slug: string, viewerId?: string) {
       : sql<boolean>`false`,
   }).from(s.artists).where(eq(s.artists.slug, slug)).limit(1);
   return row ?? null;
-}
+});
 
 export async function listArtists() {
   await connection();
@@ -479,12 +481,12 @@ export async function listFilms(kind?: string) {
     .where(kind ? sql`${s.films.kind} = ${kind}` : undefined).orderBy(desc(s.films.publishedAt));
 }
 
-export async function getFilm(slug: string) {
+export const getFilm = cache(async (slug: string) => {
   await connection();
   const [row] = await db.select({ ...filmCard, body: s.films.body, cityState: s.cities.state })
     .from(s.films).leftJoin(s.cities, eq(s.cities.id, s.films.cityId)).where(eq(s.films.slug, slug)).limit(1);
   return row ?? null;
-}
+});
 
 // The film to show with a city's art: its music video if it has one, else its newest film.
 export async function filmForCity(citySlug: string) {

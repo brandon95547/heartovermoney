@@ -2,6 +2,7 @@
 // "Buy Now" page, where VIPs can take the early deal; once the live auction opens it is a "Live
 // Auction" page, where anyone signed in can bid, except on art, which stays VIP-only. It updates
 // itself while open, and tells a bidder whether they lead or have been outbid.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -17,6 +18,12 @@ import { getLot, getScoreboard, myTopBids } from "@/lib/queries";
 import { db, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { VIP_FROM } from "@/lib/membership";
+
+export async function generateMetadata({ params }: PageProps<"/auctions/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const found = await getLot(id);
+  return found ? { title: `${found.title} auction` } : {};
+}
 
 export default function LotPage(props: PageProps<"/auctions/[id]">) {
   return (
