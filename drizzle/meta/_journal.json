@@ -92,6 +92,13 @@
       "when": 1798472791091,
       "tag": "0012_session_version_and_sign_in_tries",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798481777869,
+      "tag": "0013_card_payments",
+      "breakpoints": true
     }
   ]
 }

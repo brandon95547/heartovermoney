@@ -3,7 +3,7 @@
 # Docker brings both back after a reboot (`restart: unless-stopped`); there's no systemd unit.
 #
 # Settings come from .env next to this file (not in git): POSTGRES_PASSWORD, SESSION_SECRET,
-# SITE_URL and SEED_PASSWORD. The README's "Staging" section has the commands.
+# SITE_URL, SEED_PASSWORD and the SQUARE_ ones (.env.example explains them). The README's "Staging" section has the commands.
 name: heartovermoney
 
 services:
@@ -42,6 +42,14 @@ services:
       SEED_PASSWORD: ${SEED_PASSWORD:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      SQUARE_ENV: ${SQUARE_ENV:-sandbox}
+      SQUARE_APP_ID: ${SQUARE_APP_ID:-}
+      SQUARE_ACCESS_TOKEN: ${SQUARE_ACCESS_TOKEN:-}
+      SQUARE_LOCATION_ID: ${SQUARE_LOCATION_ID:-}
+      SQUARE_PLAN_SUPPORTER: ${SQUARE_PLAN_SUPPORTER:-}
+      SQUARE_PLAN_MISSION_PARTNER: ${SQUARE_PLAN_MISSION_PARTNER:-}
+      SQUARE_PLAN_SEVEN_HUNDRED_CLUB: ${SQUARE_PLAN_SEVEN_HUNDRED_CLUB:-}
+      SQUARE_PLAN_MISSION_SPONSOR: ${SQUARE_PLAN_MISSION_SPONSOR:-}
       UPLOAD_DIR: /app/storage/uploads
     ports:
       - "127.0.0.1:3100:3000"

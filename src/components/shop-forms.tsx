@@ -4,16 +4,11 @@
 // message (an error, or a confirmation) under its button.
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { addToCart, buyNow, checkout, placeBid, type ActionState } from "@/app/actions/shop";
+import { addToCart, buyNow, checkout, placeBid } from "@/app/actions/shop";
+import { Message } from "@/components/form-message";
 import { buttonClass } from "@/components/ui";
 import { withNext } from "@/lib/next-path";
 import { useKeptForm } from "@/lib/use-kept-form";
-
-function Message({ state }: { state: ActionState }) {
-  if (state?.error) return <p role="alert" className="mt-2 text-sm text-alert">{state.error}</p>;
-  if (state?.ok) return <p role="status" className="mt-2 text-sm text-go">{state.ok}</p>;
-  return null;
-}
 
 // Add to cart, as in the design, for everyone: signing in (and, for art, a VIP membership) is
 // only needed at checkout. `vipNote` says so under the button when it applies.
@@ -50,7 +45,7 @@ export function LotActions({ lotId, canBuyNow, canBid, minBidDollars, buyNowLabe
         <form action={buyAction}>
           <input type="hidden" name="lotId" value={lotId} />
           <button disabled={!canBuyNow || buying} className={buttonClass("primary", "w-full")}>
-            {buying ? "Buying…" : buyNowLabel}
+            {buying ? "One moment…" : buyNowLabel}
           </button>
         </form>
         <button type="button" disabled={!canBid} onClick={() => setBidOpen((o) => !o)} className={buttonClass("primary", "w-full")}>
@@ -104,9 +99,8 @@ export function CheckoutForm({ totalLabel, defaultAddress, guest = false }: { to
       )}
       <Message state={state} />
       <button disabled={pending} className={buttonClass("black", "w-full")}>
-        {pending ? "Placing order…" : `Place order · ${totalLabel}`}
+        {pending ? "One moment…" : `Continue to pay · ${totalLabel}`}
       </button>
-      <p className="text-center text-xs text-muted">Test mode: no card is charged.</p>
     </form>
   );
 }

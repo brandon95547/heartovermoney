@@ -67,7 +67,7 @@ async function Lot({ params }: { params: PageProps<"/admin/auctions/[id]">["para
           <AdminForm action={closeLot} submit={bids.length ? `Sell to @${bids[0].username} for ${money(bids[0].amountCents)}` : "Close with no sale"}
             confirmText={bids.length ? `Sell “${lot.title}” to @${bids[0].username} for ${money(bids[0].amountCents)}?` : `Close “${lot.title}” unsold?`}>
             <input type="hidden" name="id" value={lot.id} />
-            <p className="text-xs text-muted">The winner gets an order (test mode: recorded as paid), counted on the event&apos;s scoreboard, and collects the lot at the event.</p>
+            <p className="text-xs text-muted">The winner is emailed a link to pay. Once paid, it counts on the event&apos;s scoreboard and they collect the lot at the event.</p>
           </AdminForm>
         </Section>
       )}

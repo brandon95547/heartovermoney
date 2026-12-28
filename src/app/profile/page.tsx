@@ -77,7 +77,7 @@ async function Profile({ searchParams }: { searchParams: PageProps<"/profile">["
             {orders.map((o) => (
               <li key={o.id}>
                 <Link href={`/orders/${o.id}`} className="flex justify-between py-3 text-sm">
-                  <span className="capitalize">{o.kind === "lot" ? "Auction lot" : o.kind} · {o.createdAt.toLocaleDateString("en-US", { timeZone: "America/New_York" })}{o.status === "refunded" ? " · refunded" : ""}</span>
+                  <span className="capitalize">{o.kind === "lot" ? "Auction lot" : o.kind} · {o.createdAt.toLocaleDateString("en-US", { timeZone: "America/New_York" })}{o.status === "refunded" ? " · refunded" : o.status === "pending" ? " · payment due" : ""}</span>
                   <span className="font-semibold">{money(o.totalCents)}</span>
                 </Link>
               </li>

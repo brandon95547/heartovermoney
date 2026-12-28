@@ -5,6 +5,7 @@ import { type AnyColumn, and, asc, desc, eq, getTableColumns, gt, inArray, isNot
 import type { PgTable } from "drizzle-orm/pg-core";
 import { db, schema as s } from "@/db";
 import { CLUB_TIER_IDS } from "@/lib/membership";
+import { PLACED } from "@/lib/payments/placed";
 
 const count = sql<number>`count(*)::int`;
 
@@ -43,13 +44,14 @@ export async function listMessages() {
   return db.select().from(s.contactMessages).orderBy(sql`${s.contactMessages.handledAt} is not null`, desc(s.contactMessages.createdAt)).limit(200);
 }
 
-export type OrderFilter = { status?: "open" | "fulfilled" | "refunded"; kind?: string; limit?: number };
+export type OrderFilter = { status?: "open" | "unpaid" | "fulfilled" | "refunded"; kind?: string; limit?: number };
 
 // Orders, newest first. "open": paid art and auction lots not yet handed over or shipped.
 export async function listOrders(filter: OrderFilter = {}) {
   await connection();
-  const where = [];
-  if (filter.status === "open") where.push(eq(s.orders.status, "paid"), isNull(s.orders.fulfilledAt));
+  const where = [PLACED];
+  if (filter.status === "open") where.push(eq(s.orders.status, "paid"), isNull(s.orders.fulfilledAt), inArray(s.orders.kind, ["art", "lot"]));
+  if (filter.status === "unpaid") where.push(eq(s.orders.status, "pending"));
   if (filter.status === "fulfilled") where.push(isNotNull(s.orders.fulfilledAt));
   if (filter.status === "refunded") where.push(eq(s.orders.status, "refunded"));
   if (filter.kind) where.push(sql`${s.orders.kind} = ${filter.kind}`);
@@ -59,7 +61,7 @@ export async function listOrders(filter: OrderFilter = {}) {
     username: s.users.username, displayName: s.users.displayName, eventTitle: s.events.title,
     items: sql<string>`(select string_agg(case when ${s.orderItems.quantity} > 1 then '(' || ${s.orderItems.quantity} || ') ' else '' end || ${s.orderItems.label}, ', ') from ${s.orderItems} where ${s.orderItems.orderId} = ${s.orders.id})`,
   }).from(s.orders).innerJoin(s.users, eq(s.users.id, s.orders.userId)).leftJoin(s.events, eq(s.events.id, s.orders.eventId))
-    .where(where.length ? and(...where) : undefined).orderBy(desc(s.orders.createdAt)).limit(filter.limit ?? 200);
+    .where(and(...where)).orderBy(desc(s.orders.createdAt)).limit(filter.limit ?? 200);
 }
 
 // The matches in these counts go through eq(): in a query on one table, Drizzle drops the table
@@ -249,7 +251,7 @@ export async function getMember(id: string) {
   const [u] = await db.select().from(s.users).where(eq(s.users.id, id)).limit(1);
   if (!u) return null;
   const [[orders], [pieces], [cards]] = await Promise.all([
-    db.select({ n: count, total: sql<number>`coalesce(sum(${s.orders.totalCents}) filter (where ${s.orders.status} = 'paid'), 0)::int` }).from(s.orders).where(eq(s.orders.userId, id)),
+    db.select({ n: count, total: sql<number>`coalesce(sum(${s.orders.totalCents}) filter (where ${s.orders.status} = 'paid'), 0)::int` }).from(s.orders).where(and(eq(s.orders.userId, id), PLACED)),
     db.select({ n: count }).from(s.editions).where(and(eq(s.editions.ownerId, id), eq(s.editions.status, "active"))),
     db.select({ n: count }).from(s.registrations).where(eq(s.registrations.userId, id)),
   ]);

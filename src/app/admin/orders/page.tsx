@@ -10,8 +10,8 @@ import { money } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Orders" };
 
-const STATUSES = [["", "All"], ["open", "To hand over or ship"], ["fulfilled", "Done"], ["refunded", "Refunded"]] as const;
-const KINDS = [["", "Everything"], ["art", "Art"], ["lot", "Auction"], ["food", "Food"], ["ticket", "Tickets"]] as const;
+const STATUSES = [["", "All"], ["open", "To hand over or ship"], ["unpaid", "Unpaid"], ["fulfilled", "Done"], ["refunded", "Refunded"]] as const;
+const KINDS = [["", "Everything"], ["art", "Art"], ["lot", "Auction"], ["food", "Food"], ["ticket", "Tickets"], ["membership", "Memberships"]] as const;
 
 export default function AdminOrdersPage(props: PageProps<"/admin/orders">) {
   return (
@@ -56,6 +56,7 @@ async function Orders({ searchParams }: { searchParams: PageProps<"/admin/orders
                 <span className="shrink-0 space-y-1 text-right">
                   <span className="block font-semibold">{money(o.totalCents)}</span>
                   {o.status === "refunded" ? <Pill tone="alert">Refunded</Pill>
+                    : o.status === "pending" ? <Pill tone="alert">Unpaid</Pill>
                     : o.fulfilledAt ? <Pill tone="go">{o.fulfillment === "ship" ? "Shipped" : "Handed over"}</Pill>
                     : o.kind === "art" || o.kind === "lot" ? <Pill tone="vip">{o.fulfillment === "ship" ? "To ship" : "At the event"}</Pill>
                     : <Pill>{o.kind}</Pill>}

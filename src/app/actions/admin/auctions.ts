@@ -11,6 +11,8 @@ import { cents, checked, isUuid, text } from "@/lib/admin-forms";
 import { attempt, refreshSite, savePictures } from "@/lib/admin-run";
 import { fromEasternInput } from "@/lib/eastern";
 import { money } from "@/lib/format";
+import { sendMail } from "@/lib/mail";
+import { siteUrl } from "@/lib/site";
 
 export async function saveLot(_: AdminState, form: FormData): Promise<AdminState> {
   let createdId: string | null = null;
@@ -77,37 +79,48 @@ export async function removeBid(_: AdminState, form: FormData): Promise<AdminSta
   });
 }
 
-// Sells the lot to the highest bid (an order for the winner, paid in test mode, counted on the
-// event's scoreboard), or closes it unsold when there are no bids.
+// Sells the lot to the highest bid (an order for the winner, who is emailed a link to
+// pay for it; it counts on the event's scoreboard once paid), or closes it unsold when there are no bids.
 export async function closeLot(_: AdminState, form: FormData): Promise<AdminState> {
   return attempt(async () => {
     const admin = await adminActor();
     const id = form.get("id");
     if (!isUuid(id)) throw new AdminError("That lot no longer exists.");
-    const message = await db.transaction(async (tx) => {
+    const { message, won } = await db.transaction(async (tx) => {
       await tx.execute(sql`select id from ${s.lots} where id = ${id} for update`);
       const [lot] = await tx.select().from(s.lots).where(eq(s.lots.id, id)).limit(1);
       if (!lot || lot.status !== "open") throw new AdminError("This lot is already closed.");
-      const [top] = await tx.select({ userId: s.bids.userId, amountCents: s.bids.amountCents, username: s.users.username })
+      const [top] = await tx.select({ userId: s.bids.userId, amountCents: s.bids.amountCents, username: s.users.username, email: s.users.email, name: s.users.displayName })
         .from(s.bids).innerJoin(s.users, eq(s.users.id, s.bids.userId)).where(eq(s.bids.lotId, id))
         .orderBy(desc(s.bids.amountCents), s.bids.createdAt).limit(1);
       if (!top) {
         await tx.update(s.lots).set({ status: "closed" }).where(eq(s.lots.id, id));
         await audit(admin.id, "closed unsold", lot.title);
-        return "Closed with no sale.";
+        return { message: "Closed with no sale.", won: null };
       }
       const [order] = await tx.insert(s.orders).values({
-        userId: top.userId, kind: "lot", status: "paid", totalCents: top.amountCents, eventId: lot.eventId, fulfillment: "pickup",
+        userId: top.userId, kind: "lot", status: "pending", owed: true, totalCents: top.amountCents, eventId: lot.eventId, fulfillment: "pickup",
       }).returning({ id: s.orders.id });
       await tx.insert(s.orderItems).values({ orderId: order.id, label: lot.title, lotId: lot.id, unitPriceCents: top.amountCents });
       await tx.update(s.lots).set({ status: "sold", buyerId: top.userId, soldCents: top.amountCents }).where(eq(s.lots.id, id));
       await audit(admin.id, `sold to @${top.username} for ${money(top.amountCents)}`, lot.title);
-      return `Sold to @${top.username} for ${money(top.amountCents)}.`;
+      return {
+        message: `Sold to @${top.username} for ${money(top.amountCents)}. They still have to pay.`,
+        won: { to: top.email, name: top.name, title: lot.title, cents: top.amountCents, orderId: order.id },
+      };
     });
+    // The sale stands even if the email doesn't go: the lot's page and their profile show it too.
+    if (won) await emailWinner(won).catch((err) => console.error(`[mail] winner of order ${won.orderId} not told:`, err));
     refreshSite();
     return { ok: message };
   });
 }
+
+const emailWinner = (won: { to: string; name: string; title: string; cents: number; orderId: string }) => sendMail({
+  to: won.to,
+  subject: `You won "${won.title}"`,
+  text: `Hi ${won.name},\n\nYour bid of ${money(won.cents)} won "${won.title}". Pay for it here, then collect it at the event:\n${siteUrl()}/orders/${won.orderId}/pay\n\nHeart Over Money`,
+});
 
 export async function deleteLot(_: AdminState, form: FormData): Promise<AdminState> {
   const result = await attempt(async () => {

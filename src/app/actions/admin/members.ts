@@ -12,6 +12,7 @@ import { sendMail } from "@/lib/mail";
 import { TIERS, tierById } from "@/lib/membership";
 import { seatProblem } from "@/lib/membership-seats";
 import { RESET_HOURS, hashToken, newResetToken } from "@/lib/password-reset";
+import { stopCharges } from "@/lib/payments/memberships";
 import { siteUrl } from "@/lib/site";
 
 const ROLES = ["member", "vip", "admin"] as const;
@@ -39,8 +40,8 @@ export async function setRole(_: AdminState, form: FormData): Promise<AdminState
   });
 }
 
-// A membership set by hand. When card payments arrive, memberships will come from the payment
-// provider; this stays for corrections and complimentary memberships, with a reason.
+// A membership set by hand, for corrections and complimentary memberships, with a reason. One
+// they pay for by card stops being charged first.
 export async function setTier(_: AdminState, form: FormData): Promise<AdminState> {
   return attempt(async () => {
     const admin = await adminActor();
@@ -52,6 +53,7 @@ export async function setTier(_: AdminState, form: FormData): Promise<AdminState
     if (!reason) throw new AdminError("Say why, for the record.");
     const full = tier && await seatProblem(tier.id, u.membershipTier);
     if (full) throw new AdminError(full);
+    await stopCharges(u.id);
     await db.update(s.users).set({ membershipTier: tier?.id ?? null, membershipSince: tier ? (u.membershipSince ?? new Date()) : null }).where(eq(s.users.id, u.id));
     await audit(admin.id, `changed the membership (${tierById(u.membershipTier)?.name ?? "none"} → ${tier?.name ?? "none"}) of`, `@${u.username}`, reason);
     refreshSite();

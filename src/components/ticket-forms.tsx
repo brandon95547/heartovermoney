@@ -3,12 +3,9 @@
 // Buying a ticket, and claiming a partner giveaway's free VIP early entry. Each shows the
 // action's message under its button.
 import { useActionState } from "react";
-import { buyTicket, claimGiveaway, type TicketState } from "@/app/actions/tickets";
+import { buyTicket, claimGiveaway } from "@/app/actions/tickets";
+import { Message } from "@/components/form-message";
 import { buttonClass } from "@/components/ui";
-
-function Message({ state }: { state: TicketState }) {
-  return state?.error ? <p role="alert" className="mt-2 text-sm text-alert">{state.error}</p> : null;
-}
 
 export function BuyTicket({ slug, kind, label, variant = "black" }: { slug: string; kind: "general" | "vip_early"; label: string; variant?: "black" | "outline" }) {
   const [state, action, pending] = useActionState(buyTicket, undefined);
@@ -16,7 +13,7 @@ export function BuyTicket({ slug, kind, label, variant = "black" }: { slug: stri
     <form action={action}>
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="kind" value={kind} />
-      <button disabled={pending} className={buttonClass(variant, "w-full")}>{pending ? "Buying…" : label}</button>
+      <button disabled={pending} className={buttonClass(variant, "w-full")}>{pending ? "One moment…" : label}</button>
       <Message state={state} />
     </form>
   );

@@ -1,16 +1,16 @@
 // Order confirmation: what was bought, and the certificate of each numbered piece.
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { and, asc, eq } from "drizzle-orm";
-import { connection } from "next/server";
+import { asc, eq } from "drizzle-orm";
 import { Check } from "lucide-react";
 import { db, schema as s } from "@/db";
+import { OrderLines } from "@/components/order-lines";
 import { PageHeader, Skeleton, buttonClass } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { certificatePath } from "@/lib/certificates";
-import { money } from "@/lib/format";
+import { getOwnOrder } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -26,18 +26,18 @@ export default function OrderPage(props: PageProps<"/orders/[id]">) {
 async function Order({ params }: { params: PageProps<"/orders/[id]">["params"] }) {
   const { id } = await params;
   const user = await requireUser(`/orders/${id}`);
-  await connection();
-  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const [order] = await db.select().from(s.orders).where(and(eq(s.orders.id, id), eq(s.orders.userId, user.id))).limit(1);
-  if (!order) notFound();
-  const [items, editions, [event]] = await Promise.all([
-    db.select().from(s.orderItems).where(eq(s.orderItems.orderId, id)),
+  const found = await getOwnOrder(id, user.id);
+  if (!found) notFound();
+  const { order, items } = found;
+  if (order.status === "pending") redirect(`/orders/${id}/pay`);
+  const [editions, [event]] = await Promise.all([
     db.select({ code: s.editions.certificateCode, number: s.editions.number, title: s.artworks.title, size: s.artworks.editionSize })
       .from(s.editions).innerJoin(s.artworks, eq(s.artworks.id, s.editions.artworkId)).where(eq(s.editions.orderId, id))
       .orderBy(asc(s.artworks.title), asc(s.editions.number)),
     order.eventId ? db.select({ slug: s.events.slug }).from(s.events).where(eq(s.events.id, order.eventId)).limit(1) : [],
   ]);
   const pickup = order.kind === "food" ? "Pick it up at the bar."
+    : order.kind === "membership" ? "Your monthly membership. It renews until you cancel."
     : order.kind === "ticket" ? "Show your name at the door."
     : "Claim it at the door of the event.";
 
@@ -48,15 +48,12 @@ async function Order({ params }: { params: PageProps<"/orders/[id]">["params"] }
         <h2 className="text-xl font-bold">Thank you</h2>
         <p className="text-sm text-muted">Each purchase helps send the next outreach.</p>
       </div>
-      <ul className="divide-y divide-line rounded-md border border-line">
-        {items.map((i) => (
-          <li key={i.id} className="flex justify-between p-4 text-sm">
-            <span>{i.quantity > 1 ? `(${i.quantity}) ` : ""}{i.label}</span>
-            <span className="font-semibold">{money(i.unitPriceCents * i.quantity)}</span>
-          </li>
-        ))}
-        <li className="flex justify-between p-4 font-bold"><span>Total</span><span>{money(order.totalCents, { cents: true })}</span></li>
-      </ul>
+      <OrderLines items={items} totalCents={order.totalCents} />
+      {order.cardLabel && (
+        <p className="text-sm text-muted">
+          Paid with {order.cardLabel}{order.receiptUrl && <> · <a href={order.receiptUrl} target="_blank" rel="noreferrer" className="font-semibold text-ink underline">Receipt</a></>}
+        </p>
+      )}
       {order.status === "refunded" ? (
         <p className="rounded-md bg-alert/10 p-3 text-sm text-alert">This order was refunded.</p>
       ) : (
@@ -78,6 +75,7 @@ async function Order({ params }: { params: PageProps<"/orders/[id]">["params"] }
         </section>
       )}
       {order.kind === "art" ? <Link href="/vault" className={buttonClass("outline", "w-full")}>Open your Vault</Link>
+        : order.kind === "membership" ? <Link href="/membership" className={buttonClass("outline", "w-full")}>Your membership</Link>
         : event ? <Link href={`/events/${event.slug}`} className={buttonClass("outline", "w-full")}>Back to the event</Link>
         : <Link href="/profile#orders" className={buttonClass("outline", "w-full")}>Your orders</Link>}
       <div className="flex justify-center gap-6 text-sm font-semibold">

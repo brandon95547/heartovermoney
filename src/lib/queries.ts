@@ -7,7 +7,9 @@ import { cache } from "react";
 import { connection } from "next/server";
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { isUuid } from "@/lib/admin-forms";
 import type { TierId } from "@/lib/membership";
+import { PLACED } from "@/lib/payments/placed";
 import { clubSeatsTaken as seatsTaken, tierSeatsTaken as tierTaken } from "@/lib/membership-seats";
 
 const soldCount = sql<number>`(select count(*)::int from ${s.editions} where ${s.editions.artworkId} = ${s.artworks.id})`;
@@ -425,7 +427,23 @@ export async function listSellerSales(userId: string) {
 
 export async function listOrders(userId: string) {
   await connection();
-  return db.select().from(s.orders).where(eq(s.orders.userId, userId)).orderBy(desc(s.orders.createdAt)).limit(20);
+  return db.select().from(s.orders).where(and(eq(s.orders.userId, userId), PLACED)).orderBy(desc(s.orders.createdAt)).limit(20);
+}
+
+// The order of an auction lot this member won and hasn't paid for yet.
+export async function getUnpaidWin(lotId: string, userId: string) {
+  await connection();
+  const [order] = await db.select({ id: s.orders.id }).from(s.orders).innerJoin(s.orderItems, eq(s.orderItems.orderId, s.orders.id))
+    .where(and(eq(s.orderItems.lotId, lotId), eq(s.orders.userId, userId), eq(s.orders.status, "pending"), eq(s.orders.owed, true))).limit(1);
+  return order?.id ?? null;
+}
+
+// One of the member's own orders with its items, paid or not.
+export async function getOwnOrder(id: string, userId: string) {
+  await connection();
+  if (!isUuid(id)) return null;
+  const [order] = await db.select().from(s.orders).where(and(eq(s.orders.id, id), eq(s.orders.userId, userId))).limit(1);
+  return order ? { order, items: await db.select().from(s.orderItems).where(eq(s.orderItems.orderId, id)) } : null;
 }
 
 export type SearchFilters = { available?: boolean; type?: "art" | "merch" | "shoes" };

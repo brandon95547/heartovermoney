@@ -11,6 +11,8 @@
     "db:generate": "set -a && . ./.env.local && drizzle-kit generate",
     "db:migrate": "set -a && . ./.env.local && drizzle-kit migrate",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
+    "square:plans": "tsx --conditions=react-server --env-file=.env.local scripts/square-plans.ts",
+    "test": "export DATABASE_URL=${TEST_DATABASE_URL:-postgres://hom:hom@localhost:5434/heartovermoney_test} && tsx scripts/test-db.ts && tsx --conditions=react-server --test --test-force-exit tests/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

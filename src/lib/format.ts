@@ -17,6 +17,10 @@ export function eventDate(d: Date): string {
   });
 }
 
+// "2027-01-28" (a day, with no time) -> "January 28, 2027"
+export const calendarDay = (ymd: string) =>
+  new Date(`${ymd}T00:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+
 export function shortTime(d: Date): string {
   return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
 }

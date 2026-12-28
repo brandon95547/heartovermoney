@@ -55,7 +55,7 @@ async function Member({ params }: { params: PageProps<"/admin/members/[id]">["pa
             <SelectField label="Membership" name="tier" defaultValue={u.membershipTier ?? ""} options={[["", "None"], ...TIERS.map((t) => [t.id, `${t.name} · ${money(t.cents)}/mo`] as const)]} />
             <TextField label="Why" name="reason" required maxLength={300} placeholder="e.g. complimentary for the artist" />
           </div>
-          <p className="text-xs text-muted">Test mode: memberships aren&apos;t charged yet. Changes made here are recorded with your reason.</p>
+          <p className="text-xs text-muted">If they pay by card, changing this stops the monthly charge. It is recorded with your reason.</p>
         </AdminForm>
       </Section>
       <Section title="Role">

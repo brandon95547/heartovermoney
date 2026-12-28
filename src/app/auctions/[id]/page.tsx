@@ -9,12 +9,12 @@ import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Gallery } from "@/components/gallery";
 import { LotActions } from "@/components/shop-forms";
-import { PageHeader, ProgressBar, Skeleton } from "@/components/ui";
+import { PageHeader, ProgressBar, Skeleton, buttonClass } from "@/components/ui";
 import { PHASE_TITLE, bidPrice, bidStanding, canBidOn, lotPhase, minimumBid, refreshSeconds } from "@/lib/auctions";
 import { getUser } from "@/lib/dal";
 import { dayAndTime, eventDate, money, timeLeft } from "@/lib/format";
 import { withNext } from "@/lib/next-path";
-import { getLot, getScoreboard, myTopBids } from "@/lib/queries";
+import { getLot, getScoreboard, getUnpaidWin, myTopBids } from "@/lib/queries";
 import { db, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { VIP_FROM } from "@/lib/membership";
@@ -51,6 +51,7 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
   const minBid = minimumBid(lot, lot.topBidCents);
   const sold = lot.status === "sold";
   const closed = phase === "closed";
+  const unpaid = sold && user ? await getUnpaidWin(lot.id, user.id) : null;
   const price = bidPrice(lot, phase);
   const here = `/auctions/${lot.id}`;
   const standing = phase === "live" ? bidStanding(myBids?.get(lot.id), lot.topBidCents) : null;
@@ -105,7 +106,12 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
           {standing === "leading" && <span className="block rounded-md bg-go/10 p-3 text-sm font-semibold text-go">You&apos;re the highest bidder.</span>}
         </p>
       </div>
-      {closed ? (
+      {unpaid ? (
+        <div className="mx-5 mt-5 space-y-2 text-center">
+          <p className="text-sm font-semibold">You won this lot.</p>
+          <Link href={`/orders/${unpaid}/pay`} className={buttonClass("primary", "w-full")}>Pay for it</Link>
+        </div>
+      ) : closed ? (
         <p className="mx-5 mt-5 rounded-full bg-mist py-3 text-center text-sm font-semibold">{sold ? "This lot is sold" : "Bidding has closed"}</p>
       ) : (
         // In view from the first screen on: it rests on the bottom bar until its own place on the page is reached.

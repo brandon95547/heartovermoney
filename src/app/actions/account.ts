@@ -1,6 +1,6 @@
 "use server";
 
-// The account: profile and membership.
+// The account: profile, preferences, password and who they follow.
 import bcrypt from "bcryptjs";
 import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -8,9 +8,6 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { getUser } from "@/lib/dal";
-import { TIERS } from "@/lib/membership";
-import { seatProblem } from "@/lib/membership-seats";
-import { safeNext, withNext } from "@/lib/next-path";
 import { createSession } from "@/lib/session";
 import { TOO_MANY_TRIES, startTry } from "@/lib/sign-in-limit";
 
@@ -68,26 +65,6 @@ export async function changePassword(_: AccountState, form: FormData): Promise<A
   await db.update(s.users).set({ passwordHash: await bcrypt.hash(next, 10), sessionVersion: sql`${s.users.sessionVersion} + 1` }).where(eq(s.users.id, user.id));
   await createSession(user.id);
   return { ok: "Your password is changed. Other devices are signed out." };
-}
-
-// Test mode: choosing a tier records it; no card is charged until Stripe is set up. `next`
-// is where the member was going (the art they tried to buy), and they go back there after.
-export async function chooseTier(form: FormData) {
-  const next = form.get("next") ? safeNext(form.get("next")) : null;
-  const user = await signedIn(next ? withNext("/membership", next) : "/membership");
-  const tier = TIERS.find((t) => t.id === form.get("tier"));
-  if (!tier) return;
-  if (await seatProblem(tier.id, user.membershipTier)) redirect(`/membership?full=${tier.id}${next ? `&next=${encodeURIComponent(next)}` : ""}`);
-  await db.update(s.users).set({ membershipTier: tier.id, membershipSince: new Date() }).where(eq(s.users.id, user.id));
-  revalidatePath("/membership");
-  revalidatePath("/profile");
-  if (next) redirect(next);
-}
-
-export async function cancelTier() {
-  const user = await signedIn("/membership");
-  await db.update(s.users).set({ membershipTier: null, membershipSince: null }).where(eq(s.users.id, user.id));
-  revalidatePath("/membership");
 }
 
 // Follow an artist, or stop following: their new works lead the Products home.

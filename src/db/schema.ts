@@ -1,6 +1,6 @@
 // The database schema (Drizzle ORM, Postgres). Money is stored in cents.
 import {
-  pgTable, pgEnum, uuid, text, integer, boolean, timestamp, jsonb, primaryKey, uniqueIndex, index,
+  pgTable, pgEnum, uuid, text, integer, boolean, date, timestamp, jsonb, primaryKey, uniqueIndex, index,
 } from "drizzle-orm/pg-core";
 
 export const roleEnum = pgEnum("role", ["member", "vip", "admin"]);
@@ -11,6 +11,8 @@ export const tierEnum = pgEnum("membership_tier", [
 export const lotStatusEnum = pgEnum("lot_status", ["open", "sold", "closed"]);
 export const orderKindEnum = pgEnum("order_kind", ["art", "lot", "food", "ticket", "membership"]);
 export const orderStatusEnum = pgEnum("order_status", ["pending", "paid", "refunded"]);
+// pending: signed up, and the first charge isn't through yet. past_due: a renewal was refused.
+export const subscriptionStatusEnum = pgEnum("subscription_status", ["pending", "active", "past_due", "ended"]);
 export const fulfillmentEnum = pgEnum("fulfillment", ["pickup", "ship"]);
 // A ticket to the door: general admission, or VIP early entry (in before the doors open).
 export const ticketKindEnum = pgEnum("ticket_kind", ["general", "vip_early"]);
@@ -244,6 +246,18 @@ export const orders = pgTable("orders", {
   fulfilledAt: timestamp("fulfilled_at", { withTimezone: true }),
   trackingNumber: text("tracking_number"),
   refundedAt: timestamp("refunded_at", { withTimezone: true }),
+  // A pending order is only an intention until it's paid, and is cleared away after a day. One
+  // that is owed (an auction win) stays until the winner pays or an admin cancels it.
+  owed: boolean("owed").notNull().default(false),
+  // The Square payment. The card is held first and charged (capturedAt) once the order is
+  // recorded, so a paid order without it is one the hourly check still has to charge. Orders from
+  // before card payments have no payment.
+  paymentId: text("payment_id").unique(),
+  capturedAt: timestamp("captured_at", { withTimezone: true }),
+  cardLabel: text("card_label"),
+  receiptUrl: text("receipt_url"),
+  // A month of membership: the Square invoice it was charged on.
+  invoiceId: text("invoice_id").unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("orders_event").on(t.eventId)]);
 
@@ -254,9 +268,31 @@ export const orderItems = pgTable("order_items", {
   artworkId: uuid("artwork_id").references(() => artworks.id),
   lotId: uuid("lot_id").references(() => lots.id),
   menuItemId: uuid("menu_item_id").references(() => menuItems.id),
+  ticketKind: ticketKindEnum("ticket_kind"),
   quantity: integer("quantity").notNull().default(1),
   unitPriceCents: integer("unit_price_cents").notNull(),
 });
+
+// A member's monthly payment, kept by Square (src/lib/payments/memberships.ts): one row per
+// member, reused when they come back. `users.membershipTier` stays what the rest of the site
+// reads; this row says who pays for theirs, and what happens at the next renewal.
+export const subscriptions = pgTable("subscriptions", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  status: subscriptionStatusEnum("status").notNull(),
+  tier: tierEnum("tier").notNull(),
+  // A change of tier waiting for the next renewal.
+  nextTier: tierEnum("next_tier"),
+  customerId: text("customer_id"),
+  cardId: text("card_id"),
+  cardLabel: text("card_label"),
+  subscriptionId: text("subscription_id").unique(),
+  // The last day already paid for, and, once cancelled, the day it ends.
+  paidThrough: date("paid_through"),
+  endsOn: date("ends_on"),
+  // Square's page for paying a renewal the card refused.
+  openInvoiceUrl: text("open_invoice_url"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("subscriptions_status").on(t.status)]);
 
 // A photo posted to an event: a "post" (the client's word), shown as a thumbnail on the event's
 // Overview and full screen on its photo wall. A removed photo (by an admin, or by enough of the

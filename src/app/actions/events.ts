@@ -2,15 +2,17 @@
 
 // Event actions: register through the card process, like a photo, post one to the photo wall,
 // moderate the wall, and order food and drink.
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
+import { isUuid } from "@/lib/admin-forms";
 import type { CardType } from "@/lib/cards";
 import { getUser } from "@/lib/dal";
 import { checkInQr } from "@/lib/check-in";
 import { parseHashtags } from "@/lib/hashtags";
+import { beginOrder } from "@/lib/payments/begin";
 import { saveUpload, uploadProblem } from "@/lib/uploads";
 
 export type EventActionState = { error?: string } | undefined;
@@ -211,26 +213,13 @@ export async function orderFood(_: EventActionState, form: FormData): Promise<Ev
   const [event] = await db.select({ id: s.events.id }).from(s.events).where(eq(s.events.slug, slug)).limit(1);
   if (!event) return { error: "That event no longer exists." };
 
-  const wanted = new Map<string, number>();
-  for (const [k, v] of form.entries()) {
-    if (k.startsWith("qty:")) {
-      const n = Math.max(0, Math.min(20, Number(v) || 0));
-      if (n) wanted.set(k.slice(4), n);
-    }
-  }
-  if (!wanted.size) return { error: "Choose at least one item." };
-  const items = await db.select().from(s.menuItems)
-    .where(and(eq(s.menuItems.eventId, event.id), inArray(s.menuItems.id, [...wanted.keys()])));
-  if (!items.length) return { error: "Those items are no longer on the menu." };
-
-  const total = items.reduce((t, i) => t + i.priceCents * wanted.get(i.id)!, 0);
-  const [order] = await db.insert(s.orders).values({
-    userId: user.id, kind: "food", status: "paid", totalCents: total, eventId: event.id, fulfillment: "pickup",
-  }).returning({ id: s.orders.id });
-  await db.insert(s.orderItems).values(items.map((i) => ({
-    orderId: order.id, label: i.name, menuItemId: i.id, quantity: wanted.get(i.id)!, unitPriceCents: i.priceCents,
-  })));
-  redirect(`/orders/${order.id}`);
+  const wanted = [...form.entries()].flatMap(([key, value]) => {
+    const quantity = Math.max(0, Math.min(20, Math.floor(Number(value)) || 0));
+    const menuItemId = key.startsWith("qty:") ? key.slice(4) : null;
+    return isUuid(menuItemId) && quantity ? [{ menuItemId, quantity }] : [];
+  });
+  if (!wanted.length) return { error: "Choose at least one item." };
+  return beginOrder(user, { kind: "food", wanted, eventId: event.id, fulfillment: "pickup" });
 }
 
 // At the door: staff (admins) mark a guest's collector card as handed over.

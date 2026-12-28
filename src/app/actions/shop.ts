@@ -1,7 +1,7 @@
 "use server";
 
-// Buying: the cart, checkout, Buy Now and bids. Payment is simulated (orders are marked paid)
-// until Stripe test keys are configured. Every action checks who is buying itself.
+// Buying: the cart, checkout, Buy Now and bids. Checkout and Buy Now start an order, which its
+// pay page (/orders/[id]/pay) charges. Every action checks who is buying itself.
 import bcrypt from "bcryptjs";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -10,24 +10,20 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { isHidden, minimumBid } from "@/lib/auctions";
-import { certificateCode } from "@/lib/certificates";
+import { isUuid } from "@/lib/admin-forms";
 import { getUser } from "@/lib/dal";
 import { money } from "@/lib/format";
 import { readGuestCart, writeGuestCart } from "@/lib/guest-cart";
 import { VIP_FROM, needsVip } from "@/lib/membership";
+import { type Buyer, OrderError } from "@/lib/payments/goods";
+import { beginOrder } from "@/lib/payments/begin";
 import { createSession } from "@/lib/session";
 import { newUsername } from "@/lib/usernames";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
-const VIP_ONLY = `Art is for VIP members. Become a VIP from ${VIP_FROM} a month.`;
 const GUEST_VIP_ONLY = "Art and early drops are for VIP members. Sign in as a VIP to check out.";
-// Before a drop's release date, VIPs buy it early (the Collector Club's early access).
-const EARLY_ACCESS_ONLY = "This drop isn't released yet. VIP members can buy it early.";
-// The auction's rules (development overview page 6, and the client's "art is VIP only"): Buy
-// Now before the event is an early deal for VIPs; at the live auction anyone signed in can bid,
-// except on art, which stays VIP-only.
-const EARLY_VIP_ONLY = `Buy Now before the event is an early deal for VIP members. Become a VIP from ${VIP_FROM} a month.`;
+// At the live auction anyone signed in can bid, except on art (the client's "art is VIP only").
 const ART_LOT_VIP_ONLY = `Art lots are for VIP members. Become a VIP from ${VIP_FROM} a month.`;
 
 async function signedIn(next: string) {
@@ -76,7 +72,7 @@ export async function setCartQuantity(form: FormData) {
 // A guest checking out gives only an email. The order is kept under an account for that email
 // (no password; "Forgot details?" sets one), so their order page, certificates and vault work
 // as anyone's. An email that already has an account has to sign in instead.
-async function guestBuyer(form: FormData, shipAddress: string | null): Promise<{ id: string; isVip: boolean } | { error: string }> {
+async function guestBuyer(form: FormData, shipAddress: string | null): Promise<Buyer | { error: string }> {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   if (!z.email().safeParse(email).success) return { error: "Enter your email for the receipt." };
   const [existing] = await db.select({ id: s.users.id }).from(s.users).where(eq(s.users.email, email)).limit(1);
@@ -92,7 +88,7 @@ async function guestBuyer(form: FormData, shipAddress: string | null): Promise<{
     passwordHash: await bcrypt.hash(randomBytes(32).toString("hex"), 10),
   }).returning({ id: s.users.id });
   await createSession(created.id); // which also moves the cart into the new account
-  return { id: created.id, isVip: false };
+  return { id: created.id, email, isVip: false };
 }
 
 export async function checkout(_: ActionState, form: FormData): Promise<ActionState> {
@@ -101,88 +97,24 @@ export async function checkout(_: ActionState, form: FormData): Promise<ActionSt
   if (fulfillment === "ship" && shipAddress.length < 10) return { error: "Enter the full shipping address." };
   const buyer = (await getUser()) ?? (await guestBuyer(form, fulfillment === "ship" ? shipAddress : null));
   if ("error" in buyer) return buyer;
-  const user = buyer;
 
-  let orderId: string;
-  try {
-    orderId = await db.transaction(async (tx) => {
-      const items = await tx.select({
-        artworkId: s.cartItems.artworkId, quantity: s.cartItems.quantity, title: s.artworks.title,
-        priceCents: s.artworks.priceCents, editionSize: s.artworks.editionSize, prefix: s.artworks.certificatePrefix, kind: s.artworks.kind,
-        releasesAt: s.artworks.releasesAt,
-        cityName: s.cities.name, cityState: s.cities.state,
-      }).from(s.cartItems)
-        .innerJoin(s.artworks, eq(s.artworks.id, s.cartItems.artworkId))
-        .innerJoin(s.cities, eq(s.cities.id, s.artworks.cityId))
-        .where(eq(s.cartItems.userId, user.id));
-      if (!items.length) throw new CheckoutError("Your cart is empty.");
-      if (!user.isVip && items.some((i) => needsVip(i.kind))) throw new CheckoutError(VIP_ONLY);
-      if (!user.isVip && items.some((i) => i.releasesAt && i.releasesAt > new Date())) throw new CheckoutError(EARLY_ACCESS_ONLY);
-
-      const total = items.reduce((t, i) => t + i.priceCents * i.quantity, 0);
-      const [order] = await tx.insert(s.orders).values({
-        userId: user.id, kind: "art", status: "paid", totalCents: total, fulfillment, shipAddress: fulfillment === "ship" ? shipAddress : null,
-      }).returning({ id: s.orders.id });
-
-      for (const i of items) {
-        // Lock the artwork so two checkouts can't take the same edition numbers.
-        await tx.execute(sql`select id from ${s.artworks} where id = ${i.artworkId} for update`);
-        const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(s.editions).where(eq(s.editions.artworkId, i.artworkId));
-        if (n + i.quantity > i.editionSize) {
-          throw new CheckoutError(`Only ${i.editionSize - n} of "${i.title}" are left.`);
-        }
-        await tx.insert(s.orderItems).values({ orderId: order.id, label: i.title, artworkId: i.artworkId, quantity: i.quantity, unitPriceCents: i.priceCents });
-        const issuedAt = new Date();
-        for (let k = 1; k <= i.quantity; k++) {
-          const number = n + k;
-          const [edition] = await tx.insert(s.editions).values({
-            artworkId: i.artworkId, number, ownerId: user.id, orderId: order.id, issuedAt,
-            certificateCode: certificateCode({ title: i.title, number, editionSize: i.editionSize, city: i.cityName, state: i.cityState, issuedAt, artistPrefix: i.prefix }),
-          }).returning({ id: s.editions.id });
-          // The first line of the piece's ownership record.
-          await tx.insert(s.provenance).values({ editionId: edition.id, kind: "issued", toUserId: user.id, at: issuedAt });
-        }
-      }
-      await tx.delete(s.cartItems).where(eq(s.cartItems.userId, user.id));
-      return order.id;
-    });
-  } catch (err) {
-    if (err instanceof CheckoutError) return { error: err.message };
-    throw err;
-  }
-  redirect(`/orders/${orderId}`);
+  const wanted = await db.select({ artworkId: s.cartItems.artworkId, quantity: s.cartItems.quantity }).from(s.cartItems).where(eq(s.cartItems.userId, buyer.id));
+  if (!wanted.length) return { error: "Your cart is empty." };
+  return beginOrder(buyer, { kind: "art", wanted, fulfillment, shipAddress: fulfillment === "ship" ? shipAddress : null });
 }
 
-class CheckoutError extends Error {}
-
 export async function buyNow(_: ActionState, form: FormData): Promise<ActionState> {
-  const lotId = String(form.get("lotId") ?? "");
+  const lotId = form.get("lotId");
+  if (!isUuid(lotId)) return { error: "This lot can't be bought outright." };
   const user = await signedIn(`/auctions/${lotId}`);
-  if (!user.isVip) return { error: EARLY_VIP_ONLY };
-  const now = new Date();
-  let orderId: string;
-  try {
-    orderId = await db.transaction(async (tx) => {
-      await tx.execute(sql`select id from ${s.lots} where id = ${lotId} for update`);
-      const [lot] = await tx.select().from(s.lots).where(eq(s.lots.id, lotId)).limit(1);
-      if (!lot || lot.status !== "open" || !lot.buyNowCents || isHidden(lot, now)) throw new CheckoutError("This lot can't be bought outright.");
-      if (now >= lot.auctionStartsAt) throw new CheckoutError("The live auction has started. Place a bid instead.");
-      const [order] = await tx.insert(s.orders).values({
-        userId: user.id, kind: "lot", status: "paid", totalCents: lot.buyNowCents, eventId: lot.eventId, fulfillment: "pickup",
-      }).returning({ id: s.orders.id });
-      await tx.insert(s.orderItems).values({ orderId: order.id, label: lot.title, lotId: lot.id, unitPriceCents: lot.buyNowCents });
-      await tx.update(s.lots).set({ status: "sold", buyerId: user.id, soldCents: lot.buyNowCents }).where(eq(s.lots.id, lot.id));
-      return order.id;
-    });
-  } catch (err) {
-    if (err instanceof CheckoutError) return { error: err.message };
-    throw err;
-  }
-  redirect(`/orders/${orderId}`);
+  const [lot] = await db.select({ eventId: s.lots.eventId }).from(s.lots).where(eq(s.lots.id, lotId)).limit(1);
+  if (!lot) return { error: "This lot can't be bought outright." };
+  return beginOrder(user, { kind: "lot", wanted: [{ lotId, quantity: 1 }], eventId: lot.eventId, fulfillment: "pickup" });
 }
 
 export async function placeBid(_: ActionState, form: FormData): Promise<ActionState> {
-  const lotId = String(form.get("lotId") ?? "");
+  const lotId = form.get("lotId");
+  if (!isUuid(lotId)) return { error: "Bidding on this lot has closed." };
   const user = await signedIn(`/auctions/${lotId}`);
   const amountCents = Math.round(Number(form.get("amount")) * 100);
   if (!Number.isFinite(amountCents) || amountCents <= 0) return { error: "Enter a bid amount." };
@@ -191,18 +123,18 @@ export async function placeBid(_: ActionState, form: FormData): Promise<ActionSt
     await db.transaction(async (tx) => {
       await tx.execute(sql`select id from ${s.lots} where id = ${lotId} for update`);
       const [lot] = await tx.select().from(s.lots).where(eq(s.lots.id, lotId)).limit(1);
-      if (!lot || lot.status !== "open") throw new CheckoutError("Bidding on this lot has closed.");
-      if (isHidden(lot, now)) throw new CheckoutError("This lot isn't listed yet.");
-      if (lot.isArt && !user.isVip) throw new CheckoutError(ART_LOT_VIP_ONLY);
-      if (now < lot.auctionStartsAt) throw new CheckoutError("Bidding opens when the live auction starts at the event.");
-      if (now > lot.auctionEndsAt) throw new CheckoutError("Bidding on this lot has closed.");
+      if (!lot || lot.status !== "open") throw new OrderError("Bidding on this lot has closed.");
+      if (isHidden(lot, now)) throw new OrderError("This lot isn't listed yet.");
+      if (lot.isArt && !user.isVip) throw new OrderError(ART_LOT_VIP_ONLY);
+      if (now < lot.auctionStartsAt) throw new OrderError("Bidding opens when the live auction starts at the event.");
+      if (now > lot.auctionEndsAt) throw new OrderError("Bidding on this lot has closed.");
       const [{ top }] = await tx.select({ top: sql<number | null>`max(${s.bids.amountCents})` }).from(s.bids).where(eq(s.bids.lotId, lotId));
       const min = minimumBid(lot, top);
-      if (amountCents < min) throw new CheckoutError(top ? `The next bid has to be at least ${money(min)}.` : `Bids start at ${money(min)}.`);
+      if (amountCents < min) throw new OrderError(top ? `The next bid has to be at least ${money(min)}.` : `Bids start at ${money(min)}.`);
       await tx.insert(s.bids).values({ lotId, userId: user.id, amountCents });
     });
   } catch (err) {
-    if (err instanceof CheckoutError) return { error: err.message };
+    if (err instanceof OrderError) return { error: err.message };
     throw err;
   }
   revalidatePath(`/auctions/${lotId}`);

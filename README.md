@@ -23,11 +23,19 @@ npm run dev                     # http://localhost:3100
 (an admin, a VIP and a member) and their password are listed at the top of
 `scripts/seed.ts`.
 
-## Test mode
+## Card payments
 
-Nothing is charged. Checkout, Buy Now, food orders and memberships are recorded as paid
-straight away, and every payment screen says so. Card payments (Stripe test mode first) come
-next.
+Cards are charged through Square: art, Buy Now, tickets, food, auction wins and the monthly
+memberships. Every purchase is paid on one page (`/orders/[id]/pay`), and refunds are made from
+the order in the admin. `docs/adr/0001-square-payments.md` says how it works and why.
+
+Set the `SQUARE_` settings in `.env.local` (`.env.example` lists them). While `SQUARE_ENV` is
+`sandbox`, only Square's test cards work and no money moves: 4111 1111 1111 1111 with any future
+date, code 111 and any postal code is accepted, and code 911 is declined. Without the settings,
+the pay page says card payments aren't on yet.
+
+Memberships are plans kept in the Square account. Run `npm run square:plans` once per account to
+make them, and copy the four ids it prints into the settings.
 
 ## Email
 
@@ -122,7 +130,7 @@ https://heartovermoney.skylanex.com runs from a checkout in `/var/www/heartoverm
 phansora.com server: the app and its own Postgres in Docker (`docker-compose.prod.yml`),
 behind nginx (`/etc/nginx/conf.d/heartovermoney.skylanex.com.conf`, proxying to port 3100).
 Docker restarts both after a reboot. Settings are in `.env` beside the compose file on the
-server, including `SEED_PASSWORD`, the demo accounts' password there.
+server, including `SEED_PASSWORD`, the demo accounts' password there, and the `SQUARE_` settings.
 
 To release the latest `master`:
 
@@ -141,8 +149,12 @@ ssh root@phansora.com 'cd /var/www/heartovermoney && docker compose -f docker-co
 ```bash
 npm run typecheck
 npm run lint
+npm test
 npm run build
 ```
+
+The tests cover payments. They use their own database (`heartovermoney_test`, in the same
+Postgres) and a stand-in for Square, so they need no keys.
 
 The build fails if a page reads the database, cookies or the request outside a `<Suspense>`
 boundary (Next.js Cache Components), so run it before pushing.
@@ -169,4 +181,5 @@ The client has answered most of the first questions. Still open:
 - Bidding: the overview says everyone bids at the live auction and the client says art is
   VIP-only; the site does both (art lots VIP-only), pending his confirmation.
 - The card faces and the film posters are stand-ins until the real designs and films arrive.
-- Card payments: everything is still test mode, including memberships and refunds.
+- Card payments run in Square's sandbox until Jesse's own Square account is ready. Going live needs
+  its settings and its own membership plans.

@@ -23,7 +23,6 @@ export function TicketOffer({ slug, steps, startsAt, vipEntryCents }: { slug: st
         <p className="text-sm text-muted">Get in before the doors open.</p>
         <BuyTicket slug={slug} kind="vip_early" label={`Get in early · ${money(vipEntryCents)}`} variant="outline" />
       </div>
-      <p className="text-center text-xs text-muted">Test mode: no card is charged.</p>
     </div>
   );
 }

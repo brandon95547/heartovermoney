@@ -4,7 +4,8 @@
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Forward, Heart, Share, ThumbsDown, Trash2 } from "lucide-react";
-import { orderFood, postPhoto, removePhoto, toggleDownvote, toggleLike, type EventActionState } from "@/app/actions/events";
+import { orderFood, postPhoto, removePhoto, toggleDownvote, toggleLike } from "@/app/actions/events";
+import { Message } from "@/components/form-message";
 import { buttonClass } from "@/components/ui";
 import { money } from "@/lib/format";
 import { useKeptForm } from "@/lib/use-kept-form";
@@ -120,10 +121,6 @@ export function RemovePhotoButton({ photoId, slug }: { photoId: string; slug: st
   );
 }
 
-function Message({ state }: { state: EventActionState }) {
-  return state?.error ? <p role="alert" className="text-sm text-alert">{state.error}</p> : null;
-}
-
 export function PhotoForm({ slug }: { slug: string }) {
   const { state, pending, form } = useKeptForm(postPhoto);
   const [preview, setPreview] = useState<string | null>(null);
@@ -184,9 +181,9 @@ export function MenuForm({ slug, items }: { slug: string; items: MenuItem[] }) {
       ))}
       <Message state={state} />
       <button disabled={pending || total === 0} className={buttonClass("black", "w-full")}>
-        {pending ? "Ordering…" : total ? `Place order · ${money(total, { cents: true })}` : "Choose items"}
+        {pending ? "One moment…" : total ? `Continue to pay · ${money(total, { cents: true })}` : "Choose items"}
       </button>
-      <p className="text-center text-xs text-muted">Test mode: no card is charged. Pick up from each vendor.</p>
+      <p className="text-center text-xs text-muted">Pick up from each vendor.</p>
     </form>
   );
 }

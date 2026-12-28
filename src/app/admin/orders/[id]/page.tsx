@@ -1,12 +1,13 @@
 // One order: who bought what, how it's received, its certificates, and handing it over,
-// shipping it or refunding it.
+// shipping it, refunding it, or cancelling a sale that was never paid.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { fulfillOrder, refundOrder } from "@/app/actions/admin/orders";
+import { cancelUnpaidOrder, fulfillOrder, refundOrder } from "@/app/actions/admin/orders";
 import { AdminForm } from "@/components/admin-form";
 import { AdminTitle, Pill, Section, TextField } from "@/components/admin-ui";
+import { OrderLines } from "@/components/order-lines";
 import { Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/admin";
 import { isUuid } from "@/lib/admin-forms";
@@ -41,16 +42,13 @@ async function Order({ params }: { params: PageProps<"/admin/orders/[id]">["para
         <p className="text-muted">{when(o.createdAt)}{found.eventTitle ? ` · ${found.eventTitle}` : ""} · {o.kind === "lot" ? "auction" : o.kind}</p>
         <p>
           {o.status === "refunded" ? <Pill tone="alert">Refunded {o.refundedAt && when(o.refundedAt)}</Pill>
+            : o.status === "pending" ? <Pill tone="alert">Unpaid</Pill>
             : o.fulfilledAt ? <Pill tone="go">{o.fulfillment === "ship" ? "Shipped" : "Handed over"} {when(o.fulfilledAt)}</Pill>
             : <Pill tone="vip">Paid</Pill>}
+          {o.cardLabel && <span className="ml-2 text-muted">{o.cardLabel}{o.receiptUrl && <> · <a href={o.receiptUrl} target="_blank" rel="noreferrer" className="underline">Receipt</a></>}</span>}
         </p>
       </div>
-      <ul className="divide-y divide-line rounded-md border border-line text-sm">
-        {items.map((i) => (
-          <li key={i.id} className="flex justify-between p-3"><span>{i.quantity > 1 ? `(${i.quantity}) ` : ""}{i.label}</span><span>{money(i.unitPriceCents * i.quantity, { cents: true })}</span></li>
-        ))}
-        <li className="flex justify-between p-3 font-bold"><span>Total</span><span>{money(o.totalCents, { cents: true })}</span></li>
-      </ul>
+      <OrderLines items={items} totalCents={o.totalCents} />
       {physical && (
         <p className="text-sm">{o.fulfillment === "ship" ? <>Ship to: <b>{o.shipAddress}</b></> : "Claimed at the event."}{o.trackingNumber && <> · Tracking <b>{o.trackingNumber}</b></>}</p>
       )}
@@ -74,13 +72,22 @@ async function Order({ params }: { params: PageProps<"/admin/orders/[id]">["para
           </AdminForm>
         </Section>
       )}
+      {o.status === "pending" && o.owed && (
+        <Section title="Not paid yet">
+          <p className="text-sm text-muted">The winner has a link to pay for this. If they back out, cancel the sale and the lot can be sold again.</p>
+          <AdminForm action={cancelUnpaidOrder} submit="Cancel the sale" variant="danger" confirmText="Cancel this sale? The order is deleted and the lot opens again.">
+            <input type="hidden" name="id" value={o.id} />
+            <TextField label="Why" name="reason" required maxLength={300} />
+          </AdminForm>
+        </Section>
+      )}
       {o.status === "paid" && (
         <Section title="Refund">
           <AdminForm action={refundOrder} submit={`Refund ${money(o.totalCents, { cents: true })}`} variant="danger"
             confirmText="Refund this order? It leaves the scoreboard and any numbered pieces in it are retired. This can't be undone.">
             <input type="hidden" name="id" value={o.id} />
             <TextField label="Why" name="reason" required maxLength={300} />
-            <p className="text-xs text-muted">Test mode: the refund is recorded; no card is involved yet.</p>
+            <p className="text-xs text-muted">{o.kind === "membership" ? "This gives back one month. The membership itself keeps running until it's cancelled." : o.paymentId ? "The money goes back to the card it was paid with, usually within a week." : "No card was charged for this order, so no money moves."}</p>
           </AdminForm>
         </Section>
       )}
