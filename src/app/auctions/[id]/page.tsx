@@ -62,8 +62,9 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
     : before && !lot.isArt ? { text: "Everyone signed in can bid when the live auction opens.", link: null, label: "" }
     : null;
 
+  // One box around it all, so the bar with the buttons can stick from the top of the page down.
   return (
-    <>
+    <div>
       <AutoRefresh seconds={refreshSeconds([phase])} />
       <PageHeader title={PHASE_TITLE[phase]} back="/auctions" />
       <div className="px-5 pt-5">
@@ -72,8 +73,13 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
         <p className="mb-4 text-xs text-muted">{eventDate(lot.eventStartsAt)}</p>
         <ProgressBar label="Cost" percent={score.fundedPercent} />
       </div>
-      <div className="mt-4"><Gallery images={lot.images} alt={lot.title} frame="aspect-[4/3]" /></div>
-      <div className="space-y-5 px-5 py-5">
+      {/* No taller than leaves the picture whole between the heading and the buttons. */}
+      <div className="mt-4">
+        <Gallery images={lot.images} alt={lot.title} whole
+          frame="aspect-[4/3] max-h-[max(9rem,calc(100svh-var(--header-h)-var(--nav-h)-17rem))]"
+          sizes="min(100vw, 672px, max(192px, 133svh - 522px))" />
+      </div>
+      <div className="space-y-5 px-5 pt-5">
         <p className="text-sm font-semibold">{lot.maker} • {lot.title}</p>
         <div className="flex justify-between gap-4">
           <div className="text-xs leading-relaxed">
@@ -98,25 +104,30 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
           {standing === "outbid" && <span className="block rounded-md bg-[#fdecea] p-3 text-sm font-semibold text-alert">You&apos;ve been outbid. The current bid is {money(price.cents, { cents: true })}.</span>}
           {standing === "leading" && <span className="block rounded-md bg-go/10 p-3 text-sm font-semibold text-go">You&apos;re the highest bidder.</span>}
         </p>
-        {closed ? (
-          <p className="rounded-full bg-mist py-3 text-center text-sm font-semibold">{sold ? "This lot is sold" : "Bidding has closed"}</p>
-        ) : (
+      </div>
+      {closed ? (
+        <p className="mx-5 mt-5 rounded-full bg-mist py-3 text-center text-sm font-semibold">{sold ? "This lot is sold" : "Bidding has closed"}</p>
+      ) : (
+        // In view from the first screen on: it rests on the bottom bar until its own place on the page is reached.
+        <div className="sticky bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom))] z-20 mt-2 space-y-2 bg-paper/95 px-5 py-3 backdrop-blur short:grid short:grid-cols-2 short:items-center short:gap-4 short:space-y-0 short:py-2">
           <LotActions lotId={lot.id} minBidDollars={minBid / 100}
             canBuyNow={phase === "early" && vip}
             canBid={live && !!user && canBidOn(lot, vip)}
             buyNowLabel="Buy Now" />
-        )}
-        {note && (
-          <p className="text-xs text-vip">
-            {note.text}{note.link && <> <Link href={note.link} className="font-semibold underline">{note.label}</Link>{note.label === "Become a VIP" ? ` from ${VIP_FROM} a month.` : "."}</>}
-          </p>
-        )}
+          {note && (
+            <p className="text-xs text-vip">
+              {note.text}{note.link && <> <Link href={note.link} className="font-semibold underline">{note.label}</Link>{note.label === "Become a VIP" ? ` from ${VIP_FROM} a month.` : "."}</>}
+            </p>
+          )}
+        </div>
+      )}
+      <div className="space-y-5 px-5 pb-5 pt-3">
         <p className="text-sm leading-relaxed"><b>{lot.maker} • {lot.title}</b> {lot.description}</p>
         <div className="space-y-1 border-t border-line pt-4 text-xs leading-relaxed text-muted">
           <p>Located in: {lot.cityName}, {lot.cityState}, United States</p>
           <p>Pickup: the winner claims the lot at the event.</p>
         </div>
       </div>
-    </>
+    </div>
   );
 }
