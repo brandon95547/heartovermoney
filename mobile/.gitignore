@@ -6,3 +6,6 @@ dist/
 .env.local
 node_modules/
 !.env.development
+
+# Signing files for Expo builds (README, Builds)
+credentials.json

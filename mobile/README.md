@@ -43,13 +43,12 @@ set up in `eas.json`; the first two talk to the test site.
 
 - `npx eas-cli@latest build -p ios --profile simulator`: for the simulator; needs no Apple account.
 - `--profile phone`: for registered iPhones and iPads.
+  It signs with the certificate and profile named in `credentials.json`, which stays on the Mac that
+  builds and is never committed. A new test phone needs a new profile from Apple, then a new build.
 - `--profile production`: for the App Store.
 
 ## Before a build for the App Store
 
-- An Apple Developer account, and on the server `APPLE_APP_ID` and `APPLE_SERVICE_ID` for Sign in
-  with Apple (see `.env.example`).
+- On the live server, the five `APPLE_…` values for Sign in with Apple (see `.env.example`).
 - This version of the website running on the live site, which the `production` build talks to.
 - A real iPhone, to try notifications, the camera, and signing in with Apple and Google.
-- When someone deletes their account, Sign in with Apple should be revoked too. That needs Apple's
-  private key, and isn't built yet.

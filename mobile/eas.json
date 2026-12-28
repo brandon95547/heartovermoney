@@ -8,6 +8,7 @@
     },
     "phone": {
       "distribution": "internal",
+      "credentialsSource": "local",
       "env": { "EXPO_PUBLIC_SITE_URL": "https://heartovermoney.skylanex.com" }
     },
     "production": {

@@ -45,9 +45,9 @@ export function OutsideSignIn({ next }: { next: string }) {
     setFailed(undefined);
     try {
       const nonce = Crypto.randomUUID();
-      const { identityToken, fullName } = await Apple.signInAsync({ requestedScopes: [Apple.AppleAuthenticationScope.FULL_NAME, Apple.AppleAuthenticationScope.EMAIL], nonce });
+      const { identityToken, authorizationCode, fullName } = await Apple.signInAsync({ requestedScopes: [Apple.AppleAuthenticationScope.FULL_NAME, Apple.AppleAuthenticationScope.EMAIL], nonce });
       if (!identityToken) throw new Error("no token");
-      await apple.act({ token: identityToken, nonce, name: [fullName?.givenName, fullName?.familyName].filter(Boolean).join(" ") });
+      await apple.act({ token: identityToken, nonce, name: [fullName?.givenName, fullName?.familyName].filter(Boolean).join(" "), code: authorizationCode ?? undefined });
     } catch (e) {
       if ((e as { code?: string }).code !== "ERR_REQUEST_CANCELED") setFailed(`Signing in with Apple ${FAILED}`);
     }

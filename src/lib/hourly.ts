@@ -1,5 +1,6 @@
 // What the server does every hour, started with it (src/instrumentation.ts).
 import "server-only";
+import { endAppleLinks } from "@/lib/apple-links";
 import { forgetAddresses } from "@/lib/delete-account";
 import { squareConfig } from "@/lib/payments/config";
 import { sweepMemberships } from "@/lib/payments/memberships";
@@ -9,7 +10,7 @@ import { sendEventReminders } from "@/lib/push";
 const HOUR = 3_600_000;
 
 async function run() {
-  const jobs = [...(squareConfig() ? [sweepOrders, sweepMemberships] : []), sendEventReminders, forgetAddresses];
+  const jobs = [...(squareConfig() ? [sweepOrders, sweepMemberships] : []), sendEventReminders, forgetAddresses, endAppleLinks];
   for (const job of jobs) await job().catch((err) => console.error(`[hourly] ${job.name}:`, err));
 }
 

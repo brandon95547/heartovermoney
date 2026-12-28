@@ -25,6 +25,9 @@ export const reportReasonEnum = pgEnum("report_reason", ["nudity", "hate", "hara
 // stays used, so no two pieces ever share one.
 export const editionStatusEnum = pgEnum("edition_status", ["active", "void", "damaged"]);
 
+// What ends a person's link with Sign in with Apple: a token, and which of our two ids Apple gave it to.
+export type AppleLink = { clientId: string; refreshToken: string };
+
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
@@ -48,6 +51,8 @@ export const users = pgTable("users", {
   showOnScoreboard: boolean("show_on_scoreboard").notNull().default(true),
   // Sign in with Apple's own id for this person: their email there can be a private relay.
   appleId: text("apple_id").unique(),
+  // What ends that link at Apple once the account is deleted (src/lib/apple-links.ts).
+  appleLink: jsonb("apple_link").$type<AppleLink>(),
   // The person deleted their account (src/lib/delete-account.ts). The row stays, without
   // anything about them, so orders and certificates keep an owner.
   deletedAt: timestamp("deleted_at", { withTimezone: true }),

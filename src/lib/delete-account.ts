@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { and, eq, exists, gt, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { endAppleLinks } from "@/lib/apple-links";
 import { stopCharges } from "@/lib/payments/memberships";
 import { uploadPath } from "@/lib/uploads";
 
@@ -42,6 +43,7 @@ export async function deleteAccount(userId: string) {
     return photos.map((p) => p.image);
   });
   await forgetAddresses();
+  await endAppleLinks();
   for (const image of images.filter((i) => i.startsWith("/media/"))) {
     await fs.rm(uploadPath(path.basename(image)), { force: true }).catch((err) => console.error(`[delete account] ${image} is still on disk:`, err));
   }

@@ -28,7 +28,7 @@ npm run dev                     # http://localhost:3100
 `mobile/` holds the app (Expo), with every customer screen of the mobile website in its own code;
 the admin panel stays on the website. It has its own README. It reads and changes everything through
 `/api/app` (`src/lib/app-api/`), which calls the same queries and Server Actions as the pages do;
-`docs/adr/0002-app-api.md` says why. Set `APP_SCHEMES`, `APPLE_APP_ID` and `APPLE_SERVICE_ID`
+`docs/adr/0002-app-api.md` says why. Set `APP_SCHEMES` and the `APPLE_…` values
 (`.env.example`) for its sign-in with Google and Apple.
 
 ## Card payments
