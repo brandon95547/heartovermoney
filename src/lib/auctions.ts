@@ -21,6 +21,23 @@ export const PHASE_LABEL: Record<LotPhase, string> = {
   closed: "Closed",
 };
 
+// The heading of a lot's own page.
+export const PHASE_TITLE: Record<LotPhase, string> = {
+  early: "Buy Now",
+  preview: "Auction Preview",
+  live: "Live Auction",
+  closed: "Auction",
+};
+
+// Whether the lot is still hidden from the site, waiting for its listing time.
+export const isHidden = (lot: { listedAt: Date | null }, now: Date = new Date()) => !!lot.listedAt && now < lot.listedAt;
+
+// The least the next bid can be: the starting bid, then the top bid and a step on top of it.
+export function minimumBid(lot: { startingBidCents: number }, topBidCents: number | null): number {
+  if (!topBidCents) return lot.startingBidCents;
+  return topBidCents + (topBidCents < 100_000 ? 2_500 : 5_000);
+}
+
 // Who may bid once the live auction opens: VIPs on art lots, anyone signed in on the rest.
 export const canBidOn = (lot: { isArt: boolean }, isVip: boolean) => isVip || !lot.isArt;
 

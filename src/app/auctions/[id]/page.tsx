@@ -9,7 +9,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { Gallery } from "@/components/gallery";
 import { LotActions } from "@/components/shop-forms";
 import { PageHeader, ProgressBar, Skeleton } from "@/components/ui";
-import { bidStanding, canBidOn, lotPhase, refreshSeconds } from "@/lib/auctions";
+import { PHASE_TITLE, bidStanding, canBidOn, lotPhase, minimumBid, refreshSeconds } from "@/lib/auctions";
 import { getUser } from "@/lib/dal";
 import { dayAndTime, eventDate, money, timeLeft } from "@/lib/format";
 import { withNext } from "@/lib/next-path";
@@ -28,8 +28,6 @@ export default function LotPage(props: PageProps<"/auctions/[id]">) {
   );
 }
 
-const increment = (cents: number) => (cents < 100_000 ? 2_500 : 5_000);
-
 async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }) {
   const { id } = await params;
   const [lot, user] = await Promise.all([getLot(id), getUser()]);
@@ -44,12 +42,17 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
   const before = phase === "early" || phase === "preview";
   const vip = !!user?.isVip;
   const current = lot.topBidCents ?? lot.startingBidCents;
-  const minBid = lot.topBidCents ? lot.topBidCents + increment(lot.topBidCents) : lot.startingBidCents;
+  const minBid = minimumBid(lot, lot.topBidCents);
   const sold = lot.status === "sold";
+  const closed = phase === "closed";
+  // What the figure on the right is.
+  const price = sold ? { label: "Sold for", cents: lot.soldCents ?? current }
+    : closed ? { label: lot.topBidCents ? "Highest Bid" : "Started at", cents: current }
+    : { label: lot.topBidCents ? "Current Bid" : "Starting Bid", cents: current };
   const here = `/auctions/${lot.id}`;
   const standing = phase === "live" ? bidStanding(myBids?.get(lot.id), lot.topBidCents) : null;
   // What a visitor who can't act yet needs to do, and where that link goes.
-  const note = sold || phase === "closed" ? null
+  const note = closed ? null
     : !user ? { text: before ? "Buy Now is an early deal for VIP members." : "Sign in to bid.", link: withNext("/signin", here), label: "Sign in" }
     : phase === "early" && !vip ? { text: "Buy Now before the event is an early deal for VIP members.", link: withNext("/membership", here), label: "Become a VIP" }
     : live && !canBidOn(lot, vip) ? { text: "Bidding on art is for VIP members.", link: withNext("/membership", here), label: "Become a VIP" }
@@ -59,7 +62,7 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
   return (
     <>
       <AutoRefresh seconds={refreshSeconds([phase])} />
-      <PageHeader title={live ? "Live Auction" : "Buy Now"} back="/auctions" />
+      <PageHeader title={PHASE_TITLE[phase]} back="/auctions" />
       <div className="px-5 pt-5">
         <p className="text-xs">Public Event Contract for <span className="underline">@{lot.hostName.replace(/\s+/g, "")}</span> in <span className="underline">{lot.cityName}</span></p>
         <Link href={`/events/${lot.eventSlug}`} className="mt-1 block text-xl font-bold">{lot.eventTitle}</Link>
@@ -74,17 +77,17 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
             <p className="text-base font-semibold">{lot.quantityLabel}</p>
             <p>Condition: <b>New</b></p>
             <p>Retail Value: <b>{money(lot.retailValueCents)}</b></p>
-            {lot.buyNowCents && <p className={live || sold ? "text-muted line-through" : ""}>Buy Now Price: <b>{money(lot.buyNowCents)}</b></p>}
+            {lot.buyNowCents && <p className={live || closed ? "text-muted line-through" : ""}>Buy Now Price: <b>{money(lot.buyNowCents)}</b></p>}
             <p className="mt-1 inline-block rounded bg-fog px-2 py-0.5 font-semibold">{lot.isArt ? "Art · VIP members" : "Open to all bidders"}</p>
           </div>
           <div className="text-right text-xs leading-relaxed">
-            <p>{lot.topBidCents ? "Current Bid" : "Starting Bid"}: <span className={`text-xl font-bold ${before ? "text-mist" : ""}`}>{money(current, { cents: true })}</span></p>
-            <p>
-              {sold ? "Sold" : phase === "closed" ? "Closed" : live ? "Time left" : "Auction Time"}:{" "}
-              {!sold && phase !== "closed" && <span className={live ? "text-alert" : "text-go"}>
+            <p>{price.label}: <span className={`text-xl font-bold ${before ? "text-mist" : ""}`}>{money(price.cents, { cents: true })}</span></p>
+            {!closed && <p>
+              {live ? "Time left" : "Auction Time"}:{" "}
+              <span className={live ? "text-alert" : "text-go"}>
                 {live ? timeLeft(lot.auctionEndsAt, now) : timeLeft(lot.auctionStartsAt, now)} | {dayAndTime(live ? lot.auctionEndsAt : lot.auctionStartsAt, now)}
-              </span>}
-            </p>
+              </span>
+            </p>}
             {lot.bidCount > 0 && <p className="text-muted">{lot.bidCount} bid{lot.bidCount === 1 ? "" : "s"}</p>}
           </div>
         </div>
@@ -92,10 +95,8 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
           {standing === "outbid" && <span className="block rounded-md bg-[#fdecea] p-3 text-sm font-semibold text-alert">You&apos;ve been outbid. The current bid is {money(current, { cents: true })}.</span>}
           {standing === "leading" && <span className="block rounded-md bg-go/10 p-3 text-sm font-semibold text-go">You&apos;re the highest bidder.</span>}
         </p>
-        {sold ? (
-          <p className="rounded-full bg-mist py-3 text-center text-sm font-semibold">Sold for {money(lot.soldCents ?? 0)}</p>
-        ) : phase === "closed" ? (
-          <p className="rounded-full bg-mist py-3 text-center text-sm font-semibold">Bidding has closed</p>
+        {closed ? (
+          <p className="rounded-full bg-mist py-3 text-center text-sm font-semibold">{sold ? "This lot is sold" : "Bidding has closed"}</p>
         ) : (
           <LotActions lotId={lot.id} minBidDollars={minBid / 100}
             canBuyNow={phase === "early" && vip}

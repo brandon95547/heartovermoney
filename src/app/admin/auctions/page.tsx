@@ -8,8 +8,8 @@ import { Empty, Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/admin";
 import { isUuid } from "@/lib/admin-forms";
 import { listAdminLots } from "@/lib/admin-queries";
-import { PHASE_LABEL, lotPhase } from "@/lib/auctions";
-import { dayAndTime, money } from "@/lib/format";
+import { money } from "@/lib/format";
+import { LotStatus } from "./lot-status";
 
 export const metadata: Metadata = { title: "Auctions" };
 
@@ -31,8 +31,6 @@ async function Lots({ searchParams }: { searchParams: PageProps<"/admin/auctions
   return (
     <ul className="divide-y divide-line">
       {lots.map((l) => {
-        const phase = lotPhase(l, now);
-        const ended = l.status === "open" && now > l.auctionEndsAt;
         return (
           <li key={l.id}>
             <Link href={`/admin/auctions/${l.id}`} className="flex gap-3 py-3 text-sm">
@@ -41,10 +39,9 @@ async function Lots({ searchParams }: { searchParams: PageProps<"/admin/auctions
                 <span className="block truncate font-semibold">{l.title}</span>
                 <span className="block truncate text-xs text-muted">{l.maker} · {l.eventTitle}</span>
                 <span className="mt-1 flex flex-wrap gap-2 text-xs">
-                  {l.status === "sold" ? <Pill tone="go">Sold {money(l.soldCents ?? 0)}</Pill> : ended ? <Pill tone="alert">Ended: close it</Pill> : <Pill tone={phase === "live" ? "alert" : "neutral"}>{PHASE_LABEL[phase]}</Pill>}
+                  <LotStatus lot={l} now={now} />
                   <span>{l.bidCount} bid{l.bidCount === 1 ? "" : "s"}{l.topBidCents ? ` · top ${money(l.topBidCents)}` : ""}</span>
                   <Pill>{l.isArt ? "Art · VIP" : "Open to all"}</Pill>
-                  {l.listedAt && now < l.listedAt && <Pill>Listed {dayAndTime(l.listedAt, now)}</Pill>}
                 </span>
               </span>
             </Link>

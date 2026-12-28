@@ -10,9 +10,10 @@ import { Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/admin";
 import { isUuid } from "@/lib/admin-forms";
 import { getAdminLot, listEventsBrief } from "@/lib/admin-queries";
-import { PHASE_LABEL, lotPhase } from "@/lib/auctions";
+import { isHidden } from "@/lib/auctions";
 import { money } from "@/lib/format";
 import { LotForm } from "../lot-form";
+import { LotStatus } from "../lot-status";
 
 export const metadata: Metadata = { title: "Lot" };
 
@@ -31,12 +32,14 @@ async function Lot({ params }: { params: PageProps<"/admin/auctions/[id]">["para
   const found = isUuid(id) ? await getAdminLot(id) : null;
   if (!found) notFound();
   const { lot, bids, buyer } = found;
-  const phase = lotPhase(lot);
+  const hidden = isHidden(lot);
   return (
     <div className="space-y-10">
       <div className="flex flex-wrap items-center gap-4 text-sm">
-        {lot.status === "sold" ? <Pill tone="go">Sold to @{buyer} for {money(lot.soldCents ?? 0)}</Pill> : <Pill>{PHASE_LABEL[phase]}</Pill>}
-        <Link href={`/auctions/${lot.id}`} className={adminLink}>View on the site</Link>
+        <LotStatus lot={lot} buyer={buyer} />
+        {hidden
+          ? <p className="text-muted">Nobody can see this lot on the site until then. To show it now, clear “Listed from” below.</p>
+          : <Link href={`/auctions/${lot.id}`} className={adminLink}>View on the site</Link>}
       </div>
       <Section title={`Bids (${bids.length})`}>
         {bids.length ? (

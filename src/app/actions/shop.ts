@@ -9,8 +9,10 @@ import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
-import { getUser } from "@/lib/dal";
+import { isHidden, minimumBid } from "@/lib/auctions";
 import { certificateCode } from "@/lib/certificates";
+import { getUser } from "@/lib/dal";
+import { money } from "@/lib/format";
 import { readGuestCart, writeGuestCart } from "@/lib/guest-cart";
 import { VIP_FROM, needsVip } from "@/lib/membership";
 import { createSession } from "@/lib/session";
@@ -163,7 +165,7 @@ export async function buyNow(_: ActionState, form: FormData): Promise<ActionStat
     orderId = await db.transaction(async (tx) => {
       await tx.execute(sql`select id from ${s.lots} where id = ${lotId} for update`);
       const [lot] = await tx.select().from(s.lots).where(eq(s.lots.id, lotId)).limit(1);
-      if (!lot || lot.status !== "open" || !lot.buyNowCents || (lot.listedAt && now < lot.listedAt)) throw new CheckoutError("This lot can't be bought outright.");
+      if (!lot || lot.status !== "open" || !lot.buyNowCents || isHidden(lot, now)) throw new CheckoutError("This lot can't be bought outright.");
       if (now >= lot.auctionStartsAt) throw new CheckoutError("The live auction has started. Place a bid instead.");
       const [order] = await tx.insert(s.orders).values({
         userId: user.id, kind: "lot", status: "paid", totalCents: lot.buyNowCents, eventId: lot.eventId, fulfillment: "pickup",
@@ -179,9 +181,6 @@ export async function buyNow(_: ActionState, form: FormData): Promise<ActionStat
   redirect(`/orders/${orderId}`);
 }
 
-// The next bid must beat the current one by at least this much.
-const minIncrement = (cents: number) => (cents < 100_000 ? 2_500 : 5_000);
-
 export async function placeBid(_: ActionState, form: FormData): Promise<ActionState> {
   const lotId = String(form.get("lotId") ?? "");
   const user = await signedIn(`/auctions/${lotId}`);
@@ -193,12 +192,13 @@ export async function placeBid(_: ActionState, form: FormData): Promise<ActionSt
       await tx.execute(sql`select id from ${s.lots} where id = ${lotId} for update`);
       const [lot] = await tx.select().from(s.lots).where(eq(s.lots.id, lotId)).limit(1);
       if (!lot || lot.status !== "open") throw new CheckoutError("Bidding on this lot has closed.");
+      if (isHidden(lot, now)) throw new CheckoutError("This lot isn't listed yet.");
       if (lot.isArt && !user.isVip) throw new CheckoutError(ART_LOT_VIP_ONLY);
       if (now < lot.auctionStartsAt) throw new CheckoutError("Bidding opens when the live auction starts at the event.");
       if (now > lot.auctionEndsAt) throw new CheckoutError("Bidding on this lot has closed.");
       const [{ top }] = await tx.select({ top: sql<number | null>`max(${s.bids.amountCents})` }).from(s.bids).where(eq(s.bids.lotId, lotId));
-      const min = top ? top + minIncrement(top) : lot.startingBidCents;
-      if (amountCents < min) throw new CheckoutError(`Bids start at $${(min / 100).toLocaleString("en-US")}.`);
+      const min = minimumBid(lot, top);
+      if (amountCents < min) throw new CheckoutError(top ? `The next bid has to be at least ${money(min)}.` : `Bids start at ${money(min)}.`);
       await tx.insert(s.bids).values({ lotId, userId: user.id, amountCents });
     });
   } catch (err) {
