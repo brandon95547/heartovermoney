@@ -38,9 +38,13 @@ async function ArtDetail({ params }: { params: PageProps<"/art/[slug]">["params"
   const soldOut = left <= 0;
 
   return (
-    <article>
-      <Gallery images={a.images} alt={a.title} />
-      <div className="space-y-5 px-5 py-5">
+    <article className="short:grid short:grid-cols-2">
+      {/* As tall as leaves the price and Add to cart in view under it, between the two bars; on
+          a phone on its side, the picture is beside them instead. */}
+      <Gallery images={a.images} alt={a.title} whole
+        frame="aspect-square max-h-[max(9rem,calc(100svh-var(--header-h)-var(--nav-h)-17rem))] short:aspect-auto short:h-[calc(100svh-var(--header-h)-var(--nav-h))] short:max-h-none"
+        sizes="min(100vw, 672px, max(254px, 100svh - 392px))" />
+      <div className="min-w-0 space-y-5 px-5 py-5 short:py-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider">{soldOut ? "Sold out" : unreleased ? "Coming soon" : "In stock"}</p>
           {unreleased && !soldOut && (

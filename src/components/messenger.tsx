@@ -162,7 +162,7 @@ export function ConnectButton({ username, name, state, canConnect }: { username:
 export function Composer({ to }: { to: string }) {
   const [state, action, pending] = useActionState(sendMessage, undefined);
   return (
-    <form action={action} className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md border-t border-line bg-paper md:max-w-2xl">
+    <form action={action} className="fixed inset-x-0 bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md border-t border-line bg-paper md:max-w-2xl">
       <div className="px-4 py-3">
         {state?.error && <p role="alert" className="mb-2 text-sm text-alert">{state.error}</p>}
         <div className="flex items-center gap-2">

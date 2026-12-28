@@ -92,14 +92,14 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
   }
 
   return (
-    <form action={action} className="flex flex-1 flex-col px-6 pb-8">
+    <form action={action} className="flex flex-1 flex-col px-6 pb-8 short:pb-3">
       <input type="hidden" name="eventId" value={event.id} />
       <input type="hidden" name="favorite" value={favorite?.id ?? ""} />
       <input type="hidden" name="tagline" value={tagline} />
       <input type="hidden" name="fulfillment" value={ship ? "ship" : "pickup"} />
       {forChat && <p className="text-center text-sm font-semibold">Register for the event with your collector card to open the Connections Messenger.</p>}
 
-      <div className="flex flex-1 flex-col justify-center gap-8">
+      <div className="flex flex-1 flex-col justify-center gap-8 short:gap-3">
         {step === "favorite" && (
           <>
             <div className="text-center">
@@ -107,7 +107,7 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
               <p className="text-xs text-white/70">{event.when}</p>
             </div>
             <h1 className="text-center text-2xl font-bold uppercase">Select your favorite</h1>
-            <div className={`grid gap-3 ${options.length === 3 ? "grid-cols-3" : options.length === 2 ? "mx-auto w-2/3 grid-cols-2" : "mx-auto w-1/3 grid-cols-1"}`}>
+            <div className={`grid gap-3 short:mx-auto short:w-72 ${options.length === 3 ? "grid-cols-3" : options.length === 2 ? "mx-auto w-2/3 grid-cols-2" : "mx-auto w-1/3 grid-cols-1"}`}>
               {options.map((t) => <Card key={t.id} type={t} selected={favorite?.id === t.id} onSelect={() => pick(t)} />)}
             </div>
             <p className="text-center text-sm font-semibold">This is the card you&apos;ll get at the door. Every card is a collector&apos;s item.</p>

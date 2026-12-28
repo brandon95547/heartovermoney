@@ -32,10 +32,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             tablet wide from 768px, and never wider, centered on a larger screen. Whatever is
             fixed to the screen (the bottom icons, the card process, the photo wall, the message
             box, the menu) keeps to the same column. */}
-        <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper pb-[calc(4rem+env(safe-area-inset-bottom))] shadow-sm md:max-w-2xl">
+        <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-paper pb-[calc(var(--nav-h)+env(safe-area-inset-bottom))] shadow-sm md:max-w-2xl">
           {children}
         </div>
-        <Suspense fallback={<div className="fixed inset-x-0 bottom-0 mx-auto h-16 max-w-md border-t border-line bg-paper md:max-w-2xl" />}>
+        <Suspense fallback={<div className="fixed inset-x-0 bottom-0 mx-auto h-(--nav-h) max-w-md border-t border-line bg-paper md:max-w-2xl" />}>
           <Nav />
         </Suspense>
       </body>

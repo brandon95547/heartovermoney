@@ -36,22 +36,22 @@ export function BottomNav({ lastSection, postsHome }: { lastSection: Section; po
 
   const item = (href: string, label: string, Icon: typeof House, active: boolean) => (
     <Link href={href} aria-label={label} aria-current={active ? "page" : undefined} title={label}
-      className={`flex flex-1 items-center justify-center py-4 ${active ? "" : "opacity-75"}`}>
+      className={`flex flex-1 items-center justify-center ${active ? "" : "opacity-75"}`}>
       <Icon className="size-7" strokeWidth={active ? 2 : 1.5} />
     </Link>
   );
 
   return (
     <nav aria-label="Main" className={`fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md pb-[env(safe-area-inset-bottom)] md:max-w-2xl ${dark ? "bg-black/80 text-white backdrop-blur" : "border-t border-line bg-paper text-ink"}`}>
-      <div className="flex items-stretch">
+      <div className="flex h-[calc(var(--nav-h)-1px)] items-stretch">
         {item(home, "Home", House, pathname === home)}
         {item(posts ? "/search?in=posts" : "/search", "Search", Search, pathname === "/search")}
         {posts ? (
-          <Link href="/" aria-label="Go to Products" title="Products" className="flex flex-1 items-center justify-center py-4">
+          <Link href="/" aria-label="Go to Products" title="Products" className="flex flex-1 items-center justify-center">
             <Circled><DollarSign className="size-4" strokeWidth={2.5} /></Circled>
           </Link>
         ) : (
-          <Link href={postsHome} aria-label="Go to Posts" title="Posts" className="flex flex-1 items-center justify-center py-4">
+          <Link href={postsHome} aria-label="Go to Posts" title="Posts" className="flex flex-1 items-center justify-center">
             <Circled><Heart className="size-4 fill-current" strokeWidth={0} /></Circled>
           </Link>
         )}

@@ -17,6 +17,21 @@
   --color-alert: #d93025;    /* time left, errors */
 }
 
+/* A window too short for full-size bars: a phone on its side. */
+@custom-variant short (@media (max-height: 30rem));
+
+/* The heights of the two bars that stay on screen, for whatever has to fit between them. */
+:root {
+  --header-h: 3.5rem;
+  --nav-h: 4rem;
+}
+@media (max-height: 30rem) {
+  :root {
+    --header-h: 2.75rem;
+    --nav-h: 2.75rem;
+  }
+}
+
 html {
   -webkit-tap-highlight-color: transparent;
   /* No double-tap zoom either (see components/no-zoom.tsx). */

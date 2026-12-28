@@ -4,7 +4,13 @@
 import { useRef, useState } from "react";
 import { ArtImage } from "@/components/art-image";
 
-export function Gallery({ images, alt, aspect = "aspect-square" }: { images: string[]; alt: string; aspect?: string }) {
+export function Gallery({ images, alt, frame = "aspect-square", sizes, whole = false }: {
+  images: string[]; alt: string;
+  // The box's shape, and the width a picture is drawn at in it when that isn't the page's.
+  frame?: string; sizes?: string;
+  // Show all of each picture, never cropped, in a box of another shape.
+  whole?: boolean;
+}) {
   const [index, setIndex] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
   return (
@@ -12,8 +18,8 @@ export function Gallery({ images, alt, aspect = "aspect-square" }: { images: str
       <div ref={strip} className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
         onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
         {images.map((src, i) => (
-          <div key={src} className={`relative w-full shrink-0 snap-center ${aspect} bg-mist`}>
-            <ArtImage src={src} alt={`${alt}${images.length > 1 ? ` (${i + 1} of ${images.length})` : ""}`} priority={i === 0} />
+          <div key={src} className={`relative w-full shrink-0 snap-center ${frame} bg-mist`}>
+            <ArtImage src={src} alt={`${alt}${images.length > 1 ? ` (${i + 1} of ${images.length})` : ""}`} sizes={sizes} className={whole ? "object-contain" : ""} priority={i === 0} />
           </div>
         ))}
       </div>

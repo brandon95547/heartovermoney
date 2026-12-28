@@ -18,7 +18,7 @@ export function buttonClass(variant: keyof typeof BUTTON = "primary", extra = ""
 // screen's name centered in capitals.
 export function PageHeader({ title, back, left, right }: { title: string; back?: string; left?: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <header className="sticky top-0 z-30 grid h-14 grid-cols-[3rem_1fr_3rem] items-center border-b border-line bg-paper/95 backdrop-blur">
+    <header className="sticky top-0 z-30 grid h-(--header-h) grid-cols-[3rem_1fr_3rem] items-center border-b border-line bg-paper/95 backdrop-blur">
       {back ? (
         <Link href={back} aria-label="Back" className="flex h-full items-center justify-center">
           <ChevronLeft className="size-6" strokeWidth={1.5} />

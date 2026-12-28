@@ -16,8 +16,8 @@ export const metadata: Metadata = { title: "The next event" };
 export default function NextEventPage(props: PageProps<"/events">) {
   return (
     // Full screen, with room at the bottom for the navigation, which stays in front.
-    <main className="chevrons fixed inset-0 z-30 mx-auto flex max-w-md flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] text-white md:max-w-2xl">
-      <div className="flex justify-end p-4"><Link href="/" className="text-sm">Skip</Link></div>
+    <main className="chevrons fixed inset-0 z-30 mx-auto flex max-w-md flex-col overflow-y-auto pb-[calc(var(--nav-h)+env(safe-area-inset-bottom))] text-white md:max-w-2xl">
+      <div className="flex justify-end p-4 short:py-2"><Link href="/" className="text-sm">Skip</Link></div>
       <Suspense fallback={<div className="flex-1" />}><Registration searchParams={props.searchParams} /></Suspense>
     </main>
   );

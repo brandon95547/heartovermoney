@@ -66,7 +66,7 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
         <p className="mb-4 text-xs text-muted">{eventDate(lot.eventStartsAt)}</p>
         <ProgressBar label="Cost" percent={score.fundedPercent} />
       </div>
-      <div className="mt-4"><Gallery images={lot.images} alt={lot.title} aspect="aspect-[4/3]" /></div>
+      <div className="mt-4"><Gallery images={lot.images} alt={lot.title} frame="aspect-[4/3]" /></div>
       <div className="space-y-5 px-5 py-5">
         <p className="text-sm font-semibold">{lot.maker} • {lot.title}</p>
         <div className="flex justify-between gap-4">

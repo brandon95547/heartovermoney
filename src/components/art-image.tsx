@@ -7,6 +7,6 @@ export function ArtImage({ src, alt, sizes = "(max-width: 768px) 100vw, 672px", 
 }) {
   return (
     <Image src={src} alt={alt} fill sizes={sizes} priority={priority} unoptimized={src.endsWith(".svg")}
-      className={`object-cover ${className}`} />
+      className={className.includes("object-contain") ? className : `object-cover ${className}`} />
   );
 }
