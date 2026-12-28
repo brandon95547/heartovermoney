@@ -4,11 +4,12 @@
 // to when connections close, the conversation rows that swipe left to the red +, and the
 // conversation's message box.
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowUp, Check, ChevronRight, Plus } from "lucide-react";
 import { connectWith, markRead, sendMessage } from "@/app/actions/messenger";
 import type { ConnectState } from "@/lib/messenger";
+import { useKeptForm } from "@/lib/use-kept-form";
 
 // The tab icons as drawn on design page 3: a round speech bubble with a curled tail, and two
 // interlocking chain links.
@@ -160,9 +161,9 @@ export function ConnectButton({ username, name, state, canConnect }: { username:
 
 // The message box at the foot of a conversation, above the bottom icons.
 export function Composer({ to }: { to: string }) {
-  const [state, action, pending] = useActionState(sendMessage, undefined);
+  const { state, pending, form } = useKeptForm(sendMessage);
   return (
-    <form action={action} className="fixed inset-x-0 bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md border-t border-line bg-paper md:max-w-2xl">
+    <form {...form} className="fixed inset-x-0 bottom-[calc(var(--nav-h)+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md border-t border-line bg-paper md:max-w-2xl">
       <div className="px-4 py-3">
         {state?.error && <p role="alert" className="mb-2 text-sm text-alert">{state.error}</p>}
         <div className="flex items-center gap-2">

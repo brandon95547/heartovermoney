@@ -3,11 +3,12 @@
 // Sign in and create account (screen design page 1): the mark, email and password, a black
 // pill button, Continue with Google, and the way to the other form underneath.
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, Eye, EyeOff } from "lucide-react";
 import { signIn, signUp, type AuthState } from "@/app/actions/auth";
 import { Field, buttonClass } from "@/components/ui";
+import { useKeptForm } from "@/lib/use-kept-form";
 
 // The password field, with an eye that shows or hides what was typed.
 function PasswordField({ autoComplete }: { autoComplete: string }) {
@@ -70,9 +71,9 @@ function EmailField({ defaultValue }: { defaultValue?: string }) {
 
 export function SignInForm() {
   const next = useSearchParams().get("next") ?? "/";
-  const [state, action, pending] = useActionState(signIn, undefined);
+  const { state, pending, form } = useKeptForm(signIn);
   return (
-    <form action={action} className="space-y-4">
+    <form {...form} className="space-y-4">
       <input type="hidden" name="next" value={next} />
       <EmailField key={state?.fields?.email} defaultValue={state?.fields?.email} />
       <PasswordField autoComplete="current-password" />
@@ -92,9 +93,9 @@ export function SignInForm() {
 
 export function SignUpForm() {
   const next = useSearchParams().get("next") ?? "/";
-  const [state, action, pending] = useActionState(signUp, undefined);
+  const { state, pending, form } = useKeptForm(signUp);
   return (
-    <form action={action} className="space-y-4">
+    <form {...form} className="space-y-4">
       <input type="hidden" name="next" value={next} />
       <EmailField key={state?.fields?.email} defaultValue={state?.fields?.email} />
       <PasswordField autoComplete="new-password" />

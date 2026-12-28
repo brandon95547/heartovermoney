@@ -7,13 +7,14 @@
 // about yourself (with the VIP upgrade for anyone who isn't one), and the door or the mail.
 // The Joker's clock and choice are kept on the server, so reloading can't restart it.
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { chooseJoker, registerForEvent, startJokerTimer, type RegistrationState } from "@/app/actions/events";
 import { buttonClass } from "@/components/ui";
 import { CardFace } from "@/components/card-face";
 import type { CardType } from "@/lib/cards";
 import { VIP_FROM } from "@/lib/membership";
+import { useKeptForm } from "@/lib/use-kept-form";
 
 type Step = "favorite" | "joker" | "about" | "claim";
 type JokerChoice = "kept" | "gift_card";
@@ -57,7 +58,7 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
   const [tagline, setTagline] = useState(savedTagline);
   const [ship, setShip] = useState(false);
   const [index, setIndex] = useState(0);
-  const [state, action, pending] = useActionState<RegistrationState, FormData>(registerForEvent, undefined);
+  const { state, pending, form } = useKeptForm(registerForEvent);
 
   const steps: Step[] = favorite?.isJoker ? ["favorite", "joker", "about", "claim"] : ["favorite", "about", "claim"];
   const step = steps[index];
@@ -93,7 +94,7 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
 
   return (
     // On a phone on its side the arrows stand beside the step, so they stay above the bottom bar.
-    <form action={action} className="flex flex-1 flex-col px-6 pb-8 short:grid short:grid-cols-[auto_minmax(0,1fr)_auto] short:grid-rows-[auto_1fr_auto] short:gap-x-4 short:gap-y-2 short:pb-3">
+    <form {...form} className="flex flex-1 flex-col px-6 pb-8 short:grid short:grid-cols-[auto_minmax(0,1fr)_auto] short:grid-rows-[auto_1fr_auto] short:gap-x-4 short:gap-y-2 short:pb-3">
       <input type="hidden" name="eventId" value={event.id} />
       <input type="hidden" name="favorite" value={favorite?.id ?? ""} />
       <input type="hidden" name="tagline" value={tagline} />

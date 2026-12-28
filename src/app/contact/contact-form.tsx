@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
-import { sendContactMessage, type ContactState } from "@/app/actions/contact";
+import { sendContactMessage } from "@/app/actions/contact";
 import { Field, buttonClass } from "@/components/ui";
+import { useKeptForm } from "@/lib/use-kept-form";
 
 export function ContactForm({ name, email }: { name: string; email: string }) {
-  const [state, action, pending] = useActionState<ContactState, FormData>(sendContactMessage, undefined);
+  const { state, pending, form } = useKeptForm(sendContactMessage);
   if (state?.sent) {
     return (
       <div role="status" className="space-y-4 rounded-md bg-fog p-5 text-center">
@@ -18,7 +18,7 @@ export function ContactForm({ name, email }: { name: string; email: string }) {
   }
   const f = state?.fields ?? {};
   return (
-    <form action={action} className="space-y-4">
+    <form {...form} className="space-y-4">
       <Field label="Your name" name="name" autoComplete="name" required defaultValue={f.name ?? name} />
       <Field label="Email" name="email" type="email" autoComplete="email" required defaultValue={f.email ?? email} />
       <label className="block">

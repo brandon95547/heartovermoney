@@ -2,12 +2,12 @@
 
 // The two halves of "Forgot details?": ask for a link, then set the new password.
 import Link from "next/link";
-import { useActionState } from "react";
-import { requestPasswordReset, resetPassword, type ResetState } from "@/app/actions/auth";
+import { requestPasswordReset, resetPassword } from "@/app/actions/auth";
 import { Field, buttonClass } from "@/components/ui";
+import { useKeptForm } from "@/lib/use-kept-form";
 
 export function RequestResetForm() {
-  const [state, action, pending] = useActionState<ResetState, FormData>(requestPasswordReset, undefined);
+  const { state, pending, form } = useKeptForm(requestPasswordReset);
   if (state?.sent) {
     return (
       <div role="status" className="space-y-4 text-center">
@@ -18,7 +18,7 @@ export function RequestResetForm() {
     );
   }
   return (
-    <form action={action} className="space-y-4">
+    <form {...form} className="space-y-4">
       <p className="text-center text-sm text-muted">Enter the email you signed up with and we&apos;ll send you a link to set a new password.</p>
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       {state?.error && <p role="alert" className="text-center text-sm text-alert">{state.error}</p>}
@@ -29,9 +29,9 @@ export function RequestResetForm() {
 }
 
 export function NewPasswordForm({ token }: { token: string }) {
-  const [state, action, pending] = useActionState<ResetState, FormData>(resetPassword, undefined);
+  const { state, pending, form } = useKeptForm(resetPassword);
   return (
-    <form action={action} className="space-y-4">
+    <form {...form} className="space-y-4">
       <input type="hidden" name="token" value={token} />
       <p className="text-center text-sm text-muted">Choose a new password, at least 8 characters.</p>
       <Field label="New password" name="password" type="password" autoComplete="new-password" required minLength={8} />

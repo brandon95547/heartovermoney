@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
 import { changePassword, updatePreferences, updateProfile } from "@/app/actions/account";
 import { buttonClass } from "@/components/ui";
+import { useKeptForm } from "@/lib/use-kept-form";
 
 const input = "h-12 w-full rounded-md bg-fog px-4 text-sm outline-none focus:ring-2 focus:ring-ink/20";
 const label = "mb-1 block text-xs font-semibold uppercase tracking-wider text-muted";
@@ -14,9 +14,9 @@ function Result({ state }: { state: { error?: string; ok?: string } | undefined 
 }
 
 export function ProfileForm({ displayName, tagline, shipAddress }: { displayName: string; tagline: string; shipAddress: string }) {
-  const [state, action, pending] = useActionState(updateProfile, undefined);
+  const { state, pending, form } = useKeptForm(updateProfile);
   return (
-    <form action={action} className="space-y-4">
+    <form {...form} className="space-y-4">
       <label className="block"><span className={label}>Name</span>
         <input name="displayName" defaultValue={displayName} required maxLength={60} className={input} /></label>
       <label className="block"><span className={label}>About you</span>
@@ -41,9 +41,9 @@ function Toggle({ name, label, hint, checked }: { name: string; label: string; h
 
 // Notifications and privacy, saved together.
 export function PreferencesForm({ emailUpdates, listedAsAttendee, showOnScoreboard }: { emailUpdates: boolean; listedAsAttendee: boolean; showOnScoreboard: boolean }) {
-  const [state, action, pending] = useActionState(updatePreferences, undefined);
+  const { state, pending, form } = useKeptForm(updatePreferences);
   return (
-    <form action={action} className="space-y-5">
+    <form {...form} className="space-y-5">
       <p className="text-xs font-bold uppercase tracking-[0.14em] text-charcoal">Notifications</p>
       <Toggle name="emailUpdates" label="Email me about new drops and events" hint="City drops, VIP early access and the next event." checked={emailUpdates} />
       <p className="pt-2 text-xs font-bold uppercase tracking-[0.14em] text-charcoal">Privacy</p>
@@ -56,9 +56,9 @@ export function PreferencesForm({ emailUpdates, listedAsAttendee, showOnScoreboa
 }
 
 export function PasswordForm() {
-  const [state, action, pending] = useActionState(changePassword, undefined);
+  const { state, pending, form } = useKeptForm(changePassword);
   return (
-    <form action={action} className="space-y-4">
+    <form {...form} className="space-y-4">
       <label className="block"><span className={label}>Current password</span>
         <input name="current" type="password" autoComplete="current-password" required className={input} /></label>
       <label className="block"><span className={label}>New password</span>

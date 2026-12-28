@@ -1,12 +1,13 @@
 "use client";
 
 // Small interactive pieces of the event pages.
-import { useActionState, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Forward, Heart, Share, ThumbsDown, Trash2 } from "lucide-react";
 import { orderFood, postPhoto, removePhoto, toggleDownvote, toggleLike, type EventActionState } from "@/app/actions/events";
 import { buttonClass } from "@/components/ui";
 import { money } from "@/lib/format";
+import { useKeptForm } from "@/lib/use-kept-form";
 
 // Swiping right to left on the overview opens the details (as the client described).
 export function SwipeTo({ href, children }: { href: string; children: React.ReactNode }) {
@@ -124,10 +125,10 @@ function Message({ state }: { state: EventActionState }) {
 }
 
 export function PhotoForm({ slug }: { slug: string }) {
-  const [state, action, pending] = useActionState(postPhoto, undefined);
+  const { state, pending, form } = useKeptForm(postPhoto);
   const [preview, setPreview] = useState<string | null>(null);
   return (
-    <form action={action} className="space-y-4">
+    <form {...form} className="space-y-4">
       <input type="hidden" name="slug" value={slug} />
       <label className="flex aspect-[4/5] cursor-pointer items-center justify-center overflow-hidden rounded-md bg-fog text-sm text-muted">
         {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the chosen file */}
@@ -152,13 +153,13 @@ export function PhotoForm({ slug }: { slug: string }) {
 type MenuItem = { id: string; name: string; category: string; priceCents: number; vendor: string };
 
 export function MenuForm({ slug, items }: { slug: string; items: MenuItem[] }) {
-  const [state, action, pending] = useActionState(orderFood, undefined);
+  const { state, pending, form } = useKeptForm(orderFood);
   const [qty, setQty] = useState<Record<string, number>>({});
   const total = items.reduce((t, i) => t + i.priceCents * (qty[i.id] ?? 0), 0);
   const vendors = [...new Set(items.map((i) => i.vendor))];
   const set = (id: string, n: number) => setQty((q) => ({ ...q, [id]: Math.max(0, Math.min(20, n)) }));
   return (
-    <form action={action} className="space-y-6">
+    <form {...form} className="space-y-6">
       <input type="hidden" name="slug" value={slug} />
       {vendors.map((v) => (
         <section key={v}>
