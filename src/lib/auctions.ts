@@ -23,3 +23,16 @@ export const PHASE_LABEL: Record<LotPhase, string> = {
 
 // Who may bid once the live auction opens: VIPs on art lots, anyone signed in on the rest.
 export const canBidOn = (lot: { isArt: boolean }, isVip: boolean) => isVip || !lot.isArt;
+
+// How a bidder stands on a lot: nothing when they haven't bid on it.
+export function bidStanding(myTopCents: number | undefined, topBidCents: number | null): "leading" | "outbid" | null {
+  if (myTopCents === undefined || topBidCents === null) return null;
+  return myTopCents >= topBidCents ? "leading" : "outbid";
+}
+
+// How often an auction page fetches itself again: quickly while bidding is live, slowly while a
+// lot waits to open, and not at all once everything on it is closed.
+export function refreshSeconds(phases: LotPhase[]): number | null {
+  if (phases.includes("live")) return 5;
+  return phases.some((p) => p !== "closed") ? 30 : null;
+}

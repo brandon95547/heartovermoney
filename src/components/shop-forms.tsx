@@ -3,7 +3,7 @@
 // Forms that buy: Add to cart, Buy Now, Place bid and checkout. Each shows the action's
 // message (an error, or a confirmation) under its button.
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { addToCart, buyNow, checkout, placeBid, type ActionState } from "@/app/actions/shop";
 import { buttonClass } from "@/components/ui";
 import { withNext } from "@/lib/next-path";
@@ -38,6 +38,11 @@ export function LotActions({ lotId, canBuyNow, canBid, minBidDollars, buyNowLabe
   const [buyState, buyAction, buying] = useActionState(buyNow, undefined);
   const [bidState, bidAction, bidding] = useActionState(placeBid, undefined);
   const [bidOpen, setBidOpen] = useState(false);
+  const amount = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const input = amount.current;
+    if (input && Number(input.value) < minBidDollars) input.value = String(minBidDollars);
+  }, [minBidDollars]);
   return (
     <div>
       <div className="grid grid-cols-2 gap-3">
@@ -58,7 +63,7 @@ export function LotActions({ lotId, canBuyNow, canBid, minBidDollars, buyNowLabe
           <label className="flex h-12 flex-1 items-center rounded-full bg-fog px-5">
             <span className="mr-1 font-semibold">$</span>
             <span className="sr-only">Your bid in dollars</span>
-            <input name="amount" type="number" inputMode="numeric" min={minBidDollars} step="25" defaultValue={minBidDollars} required
+            <input ref={amount} name="amount" type="number" inputMode="numeric" min={minBidDollars} step="25" defaultValue={minBidDollars} required
               className="w-full bg-transparent text-sm font-semibold outline-none" />
           </label>
           <button disabled={bidding} className={buttonClass("black")}>{bidding ? "Bidding…" : "Bid"}</button>

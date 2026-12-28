@@ -1,14 +1,16 @@
 // Every auction lot, grouped by where it stands: live bidding, VIP early Buy Now, preview and
-// closed. Art lots are marked, since only VIPs can buy or bid on them.
+// closed. Art lots are marked, since only VIPs can buy or bid on them. The list updates itself,
+// and marks the live lots a bidder leads or has been outbid on.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArtImage } from "@/components/art-image";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Empty, PageHeader, SectionLabel, Skeleton } from "@/components/ui";
-import { lotPhase, PHASE_LABEL, type LotPhase } from "@/lib/auctions";
+import { bidStanding, lotPhase, PHASE_LABEL, refreshSeconds, type LotPhase } from "@/lib/auctions";
 import { getUser } from "@/lib/dal";
 import { dayAndTime, money, timeLeft } from "@/lib/format";
-import { listLots } from "@/lib/queries";
+import { listLots, myTopBids } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Auctions" };
 
@@ -25,11 +27,13 @@ const ORDER: LotPhase[] = ["live", "early", "preview", "closed"];
 
 async function Lots() {
   const [lots, user] = await Promise.all([listLots(), getUser()]);
+  const myBids = user ? await myTopBids(user.id) : null;
   const now = new Date();
   if (!lots.length) return <div className="p-5"><Empty>No auction lots yet. They are announced before each event.</Empty></div>;
   const groups = ORDER.map((phase) => ({ phase, lots: lots.filter((l) => lotPhase(l, now) === phase) })).filter((g) => g.lots.length);
   return (
     <div className="space-y-8 p-5">
+      <AutoRefresh seconds={refreshSeconds(groups.map((g) => g.phase))} />
       <p className="text-sm text-muted">
         VIP members can take a lot early with Buy Now before the event. At the live auction anyone signed in can bid, except on art, which is for VIP members.
         {!user?.isVip && <> <Link href="/membership?next=/auctions" className="font-semibold text-vip underline">Become a VIP</Link></>}
@@ -45,6 +49,7 @@ async function Lots() {
               const when = phase === "live" ? `${timeLeft(l.auctionEndsAt, now)} left`
                 : phase === "closed" ? (sold ? "Sold" : "Closed")
                 : `Bidding opens ${dayAndTime(l.auctionStartsAt, now)}`;
+              const standing = phase === "live" ? bidStanding(myBids?.get(l.id), l.topBidCents) : null;
               return (
                 <li key={l.id}>
                   <Link href={`/auctions/${l.id}`} className="flex gap-4 py-4">
@@ -58,6 +63,8 @@ async function Lots() {
                       <span className="mt-1 flex flex-wrap gap-2 text-[11px]">
                         <span className={phase === "live" ? "font-semibold text-alert" : "text-muted"}>{when}</span>
                         <span className="rounded bg-fog px-1.5 font-semibold">{l.isArt ? "Art · VIP" : "Open to all"}</span>
+                        {standing === "outbid" && <span className="rounded bg-[#fdecea] px-1.5 font-semibold text-alert">Outbid</span>}
+                        {standing === "leading" && <span className="rounded bg-go/10 px-1.5 font-semibold text-go">Highest bidder</span>}
                       </span>
                     </span>
                   </Link>

@@ -124,6 +124,14 @@ export async function listCardOptions(eventId: string) {
     .groupBy(s.cardTypes.id).orderBy(desc(sql`count(*)`)).limit(3);
 }
 
+// Someone's own highest bid on each lot they have bid on.
+export async function myTopBids(userId: string): Promise<Map<string, number>> {
+  await connection();
+  const rows = await db.select({ lotId: s.bids.lotId, cents: sql<number>`max(${s.bids.amountCents})::int` })
+    .from(s.bids).where(eq(s.bids.userId, userId)).groupBy(s.bids.lotId);
+  return new Map(rows.map((r) => [r.lotId, r.cents]));
+}
+
 // My Cards: every collector card someone has claimed, with its event and where it stands.
 export async function listMyCards(userId: string) {
   await connection();
@@ -347,7 +355,7 @@ export async function clubSeatsTaken() {
   return seatsTaken();
 }
 
-// Seats taken in a tier that has its own (Mission Sponsor's 100).
+// Seats taken in a tier that has its own (Super Optimistic VIP's 100).
 export async function tierSeatsTaken(tierId: TierId) {
   await connection();
   return tierTaken(tierId);

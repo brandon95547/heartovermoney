@@ -207,5 +207,5 @@ export async function placeBid(_: ActionState, form: FormData): Promise<ActionSt
   }
   revalidatePath(`/auctions/${lotId}`);
   revalidatePath("/auctions");
-  return { ok: "Your bid is in. You're the highest bidder." };
+  return { ok: "Your bid is in." };
 }

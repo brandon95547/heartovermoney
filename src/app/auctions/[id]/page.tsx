@@ -1,17 +1,19 @@
 // An Art + Charity auction lot (screen design pages 5, 12, 13). Before the event it is a
 // "Buy Now" page, where VIPs can take the early deal; once the live auction opens it is a "Live
-// Auction" page, where anyone signed in can bid, except on art, which stays VIP-only.
+// Auction" page, where anyone signed in can bid, except on art, which stays VIP-only. It updates
+// itself while open, and tells a bidder whether they lead or have been outbid.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { Gallery } from "@/components/gallery";
 import { LotActions } from "@/components/shop-forms";
 import { PageHeader, ProgressBar, Skeleton } from "@/components/ui";
-import { canBidOn, lotPhase } from "@/lib/auctions";
+import { bidStanding, canBidOn, lotPhase, refreshSeconds } from "@/lib/auctions";
 import { getUser } from "@/lib/dal";
 import { dayAndTime, eventDate, money, timeLeft } from "@/lib/format";
 import { withNext } from "@/lib/next-path";
-import { getLot, getScoreboard } from "@/lib/queries";
+import { getLot, getScoreboard, myTopBids } from "@/lib/queries";
 import { db, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { VIP_FROM } from "@/lib/membership";
@@ -34,6 +36,7 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
   if (!lot) notFound();
   const [event] = await db.select().from(schema.events).where(eq(schema.events.id, lot.eventId)).limit(1);
   const score = await getScoreboard(event);
+  const myBids = user ? await myTopBids(user.id) : null;
 
   const now = new Date();
   const phase = lotPhase(lot, now);
@@ -44,6 +47,7 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
   const minBid = lot.topBidCents ? lot.topBidCents + increment(lot.topBidCents) : lot.startingBidCents;
   const sold = lot.status === "sold";
   const here = `/auctions/${lot.id}`;
+  const standing = phase === "live" ? bidStanding(myBids?.get(lot.id), lot.topBidCents) : null;
   // What a visitor who can't act yet needs to do, and where that link goes.
   const note = sold || phase === "closed" ? null
     : !user ? { text: before ? "Buy Now is an early deal for VIP members." : "Sign in to bid.", link: withNext("/signin", here), label: "Sign in" }
@@ -54,6 +58,7 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
 
   return (
     <>
+      <AutoRefresh seconds={refreshSeconds([phase])} />
       <PageHeader title={live ? "Live Auction" : "Buy Now"} back="/auctions" />
       <div className="px-5 pt-5">
         <p className="text-xs">Public Event Contract for <span className="underline">@{lot.hostName.replace(/\s+/g, "")}</span> in <span className="underline">{lot.cityName}</span></p>
@@ -83,6 +88,10 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
             {lot.bidCount > 0 && <p className="text-muted">{lot.bidCount} bid{lot.bidCount === 1 ? "" : "s"}</p>}
           </div>
         </div>
+        <p role="status" className="empty:hidden">
+          {standing === "outbid" && <span className="block rounded-md bg-[#fdecea] p-3 text-sm font-semibold text-alert">You&apos;ve been outbid. The current bid is {money(current, { cents: true })}.</span>}
+          {standing === "leading" && <span className="block rounded-md bg-go/10 p-3 text-sm font-semibold text-go">You&apos;re the highest bidder.</span>}
+        </p>
         {sold ? (
           <p className="rounded-full bg-mist py-3 text-center text-sm font-semibold">Sold for {money(lot.soldCents ?? 0)}</p>
         ) : phase === "closed" ? (
