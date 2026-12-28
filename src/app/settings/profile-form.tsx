@@ -1,6 +1,6 @@
 "use client";
 
-import { changePassword, updatePreferences, updateProfile } from "@/app/actions/account";
+import { changePassword, deleteMyAccount, updatePreferences, updateProfile } from "@/app/actions/account";
 import { buttonClass } from "@/components/ui";
 import { useKeptForm } from "@/lib/use-kept-form";
 
@@ -66,5 +66,22 @@ export function PasswordForm() {
       <Result state={state} />
       <button disabled={pending} className={buttonClass("outline", "w-full")}>{pending ? "Changing…" : "Change password"}</button>
     </form>
+  );
+}
+
+// Closed until asked for, then a word to type, so it can't happen by a stray tap.
+export function DeleteAccountForm() {
+  const { state, pending, form } = useKeptForm(deleteMyAccount);
+  return (
+    <details className="text-sm">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-center font-semibold text-alert underline">Delete my account</summary>
+      <form {...form} className="space-y-4 pt-3">
+        <p>This ends your membership and erases your name, email, address, photos and messages. Tickets, bids and cards for events to come are given up. Records of what you bought stay, without your name. It can&apos;t be undone.</p>
+        <label className="block"><span className={label}>Type DELETE to confirm</span>
+          <input name="confirm" autoComplete="off" autoCapitalize="characters" required className={input} /></label>
+        <Result state={state} />
+        <button disabled={pending} className={buttonClass("outline", "w-full border-alert text-alert")}>{pending ? "Deleting…" : "Delete my account for good"}</button>
+      </form>
+    </details>
   );
 }

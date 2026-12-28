@@ -12,6 +12,7 @@ import { attempt, refreshSite, savePictures } from "@/lib/admin-run";
 import { fromEasternInput } from "@/lib/eastern";
 import { money } from "@/lib/format";
 import { sendMail } from "@/lib/mail";
+import { notify } from "@/lib/push";
 import { siteUrl } from "@/lib/site";
 
 export async function saveLot(_: AdminState, form: FormData): Promise<AdminState> {
@@ -106,11 +107,14 @@ export async function closeLot(_: AdminState, form: FormData): Promise<AdminStat
       await audit(admin.id, `sold to @${top.username} for ${money(top.amountCents)}`, lot.title);
       return {
         message: `Sold to @${top.username} for ${money(top.amountCents)}. They still have to pay.`,
-        won: { to: top.email, name: top.name, title: lot.title, cents: top.amountCents, orderId: order.id },
+        won: { userId: top.userId, to: top.email, name: top.name, title: lot.title, cents: top.amountCents, orderId: order.id },
       };
     });
     // The sale stands even if the email doesn't go: the lot's page and their profile show it too.
-    if (won) await emailWinner(won).catch((err) => console.error(`[mail] winner of order ${won.orderId} not told:`, err));
+    if (won) {
+      await emailWinner(won).catch((err) => console.error(`[mail] winner of order ${won.orderId} not told:`, err));
+      await notify([won.userId], { title: "You won the auction", body: `"${won.title}" is yours. Pay for it to collect it.`, path: `/orders/${won.orderId}` });
+    }
     refreshSite();
     return { ok: message };
   });

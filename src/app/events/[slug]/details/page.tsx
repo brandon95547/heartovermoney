@@ -10,7 +10,7 @@ import { AutoRefresh } from "@/components/event-client";
 import { PageHeader, ProgressBar, SectionLabel, Skeleton } from "@/components/ui";
 import { getUser } from "@/lib/dal";
 import { money } from "@/lib/format";
-import { isVipMember } from "@/lib/membership";
+import { buyerName } from "@/lib/scoreboard-names";
 import { getEvent, getScoreboard, listEventSales } from "@/lib/queries";
 import { EventHeading } from "../event-heading";
 
@@ -30,9 +30,6 @@ export default function EventDetailsPage(props: PageProps<"/events/[slug]/detail
   );
 }
 
-// The same width for every name, so the mask gives nothing away.
-const mask = () => "@########";
-
 async function Details({ params }: { params: PageProps<"/events/[slug]/details">["params"] }) {
   const { slug } = await params;
   const found = await getEvent(slug);
@@ -44,9 +41,6 @@ async function Details({ params }: { params: PageProps<"/events/[slug]/details">
     getUser(),
   ]);
   const costShare = score.net > 0 ? (event.costCents / score.revenue) * 100 : 100;
-  // Hidden from everyone if the buyer chose so in Settings; a VIP's name only to other VIPs.
-  const showName = (username: string, role: string, tier: string | null, shown: boolean) =>
-    shown && (!isVipMember(role, tier) || viewer?.isVip) ? `@${username}` : mask();
 
   return (
     <>
@@ -106,7 +100,7 @@ async function Details({ params }: { params: PageProps<"/events/[slug]/details">
                       <Link href={sale.artSlug ? `/art/${sale.artSlug}` : `/auctions/${sale.lotId}`} className="block text-[10px] text-muted underline-offset-2 hover:underline">{sale.label}</Link>
                     )}
                   </td>
-                  <td className="py-1.5">{showName(sale.buyer, sale.buyerRole, sale.buyerTier, sale.buyerShown)}</td>
+                  <td className="py-1.5">{buyerName(sale, !!viewer?.isVip)}</td>
                   <td className="py-1.5 text-right">{money(sale.unitPriceCents * sale.quantity)}</td>
                 </tr>
               ))}

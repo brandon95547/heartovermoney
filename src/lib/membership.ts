@@ -28,3 +28,16 @@ export const FINE_ART_KINDS: readonly string[] = ["print", "founders_art"];
 export const needsVip = (kind: string) => FINE_ART_KINDS.includes(kind);
 
 export const isSuperOptimistic = (tier: string | null) => tier === "mission_sponsor";
+
+// Why someone who isn't a VIP can't buy a piece yet, if they can't. Art is VIP-only; anything not
+// yet released is too, until its release (VIPs' early access). Anyone can still add it to the
+// cart: the note says a membership is needed at checkout.
+export function vipNote(a: { kind: string; releasesAt: Date | null }, isVip: boolean, now = new Date()): string | undefined {
+  if (isVip) return undefined;
+  if (needsVip(a.kind)) return `Art is for VIP members, from ${VIP_FROM} a month: you'll need a membership at checkout.`;
+  return a.releasesAt && a.releasesAt > now ? "Until its release, only VIP members can buy this drop." : undefined;
+}
+
+// Whether a cart holds something only a VIP can check out with.
+export const cartNeedsVip = (items: { kind: string; releasesAt: Date | null }[], now = new Date()) =>
+  items.some((i) => needsVip(i.kind) || (!!i.releasesAt && i.releasesAt > now));

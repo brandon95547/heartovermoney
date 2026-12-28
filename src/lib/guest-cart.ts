@@ -3,17 +3,19 @@
 // out as a guest moves it into the account's cart.
 import "server-only";
 import { inArray, sql } from "drizzle-orm";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { db, schema as s } from "@/db";
+import { GUEST_CART_HEADER } from "@/lib/app-api/wire";
 
-const COOKIE = "hom_cart";
+export const GUEST_CART_COOKIE = "hom_cart";
 const MAX_LINES = 20;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type GuestLine = { artworkId: string; quantity: number };
 
+// The app has no cookies: it keeps the same text itself and sends it in a header.
 export async function readGuestCart(): Promise<GuestLine[]> {
-  const raw = (await cookies()).get(COOKIE)?.value;
+  const raw = (await headers()).get(GUEST_CART_HEADER) ?? (await cookies()).get(GUEST_CART_COOKIE)?.value;
   if (!raw) return [];
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -31,8 +33,8 @@ export async function readGuestCart(): Promise<GuestLine[]> {
 export async function writeGuestCart(lines: GuestLine[]) {
   const jar = await cookies();
   const kept = lines.filter((l) => l.quantity > 0).slice(0, MAX_LINES);
-  if (!kept.length) jar.delete(COOKIE);
-  else jar.set(COOKIE, JSON.stringify(kept), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 30 * 86_400 });
+  if (!kept.length) jar.delete(GUEST_CART_COOKIE);
+  else jar.set(GUEST_CART_COOKIE, JSON.stringify(kept), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 30 * 86_400 });
 }
 
 export async function moveGuestCartTo(userId: string) {

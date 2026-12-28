@@ -13,6 +13,7 @@ import { getUser } from "@/lib/dal";
 import { checkInQr } from "@/lib/check-in";
 import { parseHashtags } from "@/lib/hashtags";
 import { beginOrder } from "@/lib/payments/begin";
+import { postingProblem } from "@/lib/posting-check";
 import { saveUpload, uploadProblem } from "@/lib/uploads";
 
 export type EventActionState = { error?: string } | undefined;
@@ -79,6 +80,8 @@ export async function registerForEvent(_: RegistrationState, form: FormData): Pr
   const parsed = Registration.safeParse(Object.fromEntries(fields.map((k) => [k, form.get(k) ?? ""])));
   if (!parsed.success) return { error: "Pick a card first." };
   const { eventId, favorite, tagline, fulfillment, address } = parsed.data;
+  const crude = postingProblem(tagline);
+  if (crude) return { error: crude };
   const ship = fulfillment === "ship";
   if (ship && address.length < 10) return { error: "Enter the full shipping address." };
   const [type] = await db.select().from(s.cardTypes).where(eq(s.cardTypes.id, favorite)).limit(1);
@@ -199,9 +202,13 @@ export async function postPhoto(_: EventActionState, form: FormData): Promise<Ev
   const problem = uploadProblem(file);
   if (problem) return { error: problem.replace("Pictures", "Photos") };
 
-  const image = await saveUpload(file);
   const caption = String(form.get("caption") ?? "").trim().slice(0, 200);
-  await db.insert(s.photos).values({ eventId: event.id, userId: user.id, image, caption, hashtags: parseHashtags(form.get("hashtags")) });
+  const hashtags = parseHashtags(form.get("hashtags"));
+  const crude = postingProblem(caption, ...hashtags);
+  if (crude) return { error: crude };
+
+  const image = await saveUpload(file);
+  await db.insert(s.photos).values({ eventId: event.id, userId: user.id, image, caption, hashtags });
   refreshWalls(slug);
   redirect(`/events/${slug}/photos`);
 }

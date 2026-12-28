@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Camera, ChevronLeft, Download } from "lucide-react";
 import { ArtImage } from "@/components/art-image";
 import { AutoRefresh, DownvoteButton, LikeButton, RemovePhotoButton, ShareButton } from "@/components/event-client";
+import { SafetyMenu } from "@/components/safety-menu";
 import { Logo } from "@/components/logo";
 import { eventHashtag } from "@/lib/hashtags";
 import type { listPhotos } from "@/lib/queries";
@@ -41,6 +42,7 @@ export function PhotoWall({ photos, viewer, back, postHref }: {
               <ShareButton path={`/events/${p.eventSlug}/photos#${p.id}`} title={`@${p.username} at ${p.eventTitle}`} />
               {/* Every photo on the wall can be downloaded (development overview page 4). */}
               <a href={p.image} download aria-label="Download photo" className="drop-shadow"><Download className="size-6" strokeWidth={1.5} /></a>
+              {viewer && viewer.id !== p.userId && <SafetyMenu username={p.username} photoId={p.id} />}
               {viewer?.isAdmin && <RemovePhotoButton photoId={p.id} slug={p.eventSlug} />}
             </div>
             <div className="absolute inset-x-0 bottom-20 px-5">

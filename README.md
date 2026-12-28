@@ -23,6 +23,14 @@ npm run dev                     # http://localhost:3100
 (an admin, a VIP and a member) and their password are listed at the top of
 `scripts/seed.ts`.
 
+## The iPhone and iPad app
+
+`mobile/` holds the app (Expo), with every customer screen of the mobile website in its own code;
+the admin panel stays on the website. It has its own README. It reads and changes everything through
+`/api/app` (`src/lib/app-api/`), which calls the same queries and Server Actions as the pages do;
+`docs/adr/0002-app-api.md` says why. Set `APP_SCHEMES`, `APPLE_APP_ID` and `APPLE_SERVICE_ID`
+(`.env.example`) for its sign-in with Google and Apple.
+
 ## Card payments
 
 Cards are charged through Square: art, Buy Now, tickets, food, auction wins and the monthly
@@ -107,6 +115,7 @@ a piece retired, a refund, a removed bid) need a reason.
 | Auctions | Schedule lots (art or a sponsor's donation, when each is listed, the seller's account); see bids; remove a bid; close a lot to the top bidder |
 | Members | Roles and memberships, 700 Club seats; set a membership by hand; email a password reset link |
 | Content | The home page's current drop, the Mission and About introductions, films |
+| Reports | Photos and messages people reported: take one down, or leave it |
 | Photos, Messages, Check-in | Restore removed photos; Contact messages; the door check-in for tickets and collector cards |
 
 A drop with a release date in the future can be bought only by VIPs until then (their early
@@ -150,10 +159,11 @@ ssh root@phansora.com 'cd /var/www/heartovermoney && docker compose -f docker-co
 npm run typecheck
 npm run lint
 npm test
+npm run test:http    # the app's requests, against a site that is already running
 npm run build
 ```
 
-The tests cover payments. They use their own database (`heartovermoney_test`, in the same
+The tests cover payments, reports, blocks, the check on what people post and account deletion. They use their own database (`heartovermoney_test`, in the same
 Postgres) and a stand-in for Square, so they need no keys.
 
 The build fails if a page reads the database, cookies or the request outside a `<Suspense>`

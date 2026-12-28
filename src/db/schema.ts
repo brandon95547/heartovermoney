@@ -20,6 +20,7 @@ export const jokerChoiceEnum = pgEnum("joker_choice", ["kept", "gift_card"]);
 export const photoRemovalEnum = pgEnum("photo_removal", ["admin", "community"]);
 export const filmKindEnum = pgEnum("film_kind", ["music_video", "city_film", "mission_story", "behind_the_scenes"]);
 export const provenanceKindEnum = pgEnum("provenance_kind", ["issued", "transferred"]);
+export const reportReasonEnum = pgEnum("report_reason", ["nudity", "hate", "harassment", "violence", "spam", "other"]);
 // A numbered piece that is lost, destroyed or refunded is retired, never renumbered: its number
 // stays used, so no two pieces ever share one.
 export const editionStatusEnum = pgEnum("edition_status", ["active", "void", "damaged"]);
@@ -45,6 +46,11 @@ export const users = pgTable("users", {
   // Connections Messenger), and whether their name shows on Tonight's Scoreboard.
   listedAsAttendee: boolean("listed_as_attendee").notNull().default(true),
   showOnScoreboard: boolean("show_on_scoreboard").notNull().default(true),
+  // Sign in with Apple's own id for this person: their email there can be a private relay.
+  appleId: text("apple_id").unique(),
+  // The person deleted their account (src/lib/delete-account.ts). The row stays, without
+  // anything about them, so orders and certificates keep an owner.
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -168,6 +174,8 @@ export const events = pgTable("events", {
   ticketSteps: jsonb("ticket_steps").$type<TicketStep[]>().notNull()
     .default([{ daysOut: 90, cents: 2000 }, { daysOut: 60, cents: 3000 }, { daysOut: 30, cents: 6000 }]),
   vipEntryCents: integer("vip_entry_cents").notNull().default(10000),
+  // When its guests' phones were reminded, the day before.
+  remindedAt: timestamp("reminded_at", { withTimezone: true }),
 });
 
 // An Art + Charity auction lot: an art piece, or an item a sponsor donated. Listed on the site
@@ -464,4 +472,43 @@ export const siteContent = pgTable("site_content", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Somebody asked for a photo or a message to be looked at (/admin/reports). A message's words are
+// copied here, because conversations are deleted when an event's connections close.
+export const reports = pgTable("reports", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  reporterId: uuid("reporter_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  // Whose photo or message it is.
+  personId: uuid("person_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  photoId: uuid("photo_id").references(() => photos.id, { onDelete: "cascade" }),
+  messageId: uuid("message_id").references(() => messages.id, { onDelete: "set null" }),
+  messageText: text("message_text"),
+  reason: reportReasonEnum("reason").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  handledAt: timestamp("handled_at", { withTimezone: true }),
+}, (t) => [
+  uniqueIndex("reports_once_photo").on(t.reporterId, t.photoId), uniqueIndex("reports_once_message").on(t.reporterId, t.messageId),
+]);
+
+// One person blocked another: neither sees the other's photos, nor can they message each other.
+export const blocks = pgTable("blocks", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  blockedId: uuid("blocked_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.blockedId] })]);
+
+// The phones that get this person's notifications (src/lib/push.ts).
+export const pushTokens = pgTable("push_tokens", {
+  token: text("token").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("push_tokens_user").on(t.userId)]);
+
+// Carries a sign-in between the app and the website's own pages, once and within a minute
+// (src/lib/sign-in-code.ts). Only a hash of the code is stored.
+export const signInCodes = pgTable("sign_in_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });

@@ -2,7 +2,7 @@
 import "server-only";
 import { connection } from "next/server";
 import { type AnyColumn, and, asc, desc, eq, getTableColumns, gt, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
-import type { PgTable } from "drizzle-orm/pg-core";
+import { type PgTable, alias } from "drizzle-orm/pg-core";
 import { db, schema as s } from "@/db";
 import { CLUB_TIER_IDS } from "@/lib/membership";
 import { PLACED } from "@/lib/payments/placed";
@@ -291,4 +291,17 @@ export async function getAdminFilm(id: string) {
   await connection();
   const [row] = await db.select().from(s.films).where(eq(s.films.id, id)).limit(1);
   return row ?? null;
+}
+
+// What people reported, open ones first.
+export async function listReports() {
+  await connection();
+  const reporter = alias(s.users, "reporter"), person = alias(s.users, "person");
+  return db.select({
+    id: s.reports.id, reason: s.reports.reason, messageText: s.reports.messageText, createdAt: s.reports.createdAt, handledAt: s.reports.handledAt,
+    reporter: reporter.username, person: person.username, image: s.photos.image, caption: s.photos.caption, removedAt: s.photos.removedAt,
+  }).from(s.reports)
+    .innerJoin(reporter, eq(reporter.id, s.reports.reporterId)).innerJoin(person, eq(person.id, s.reports.personId))
+    .leftJoin(s.photos, eq(s.photos.id, s.reports.photoId))
+    .orderBy(sql`${s.reports.handledAt} is not null`, desc(s.reports.createdAt)).limit(200);
 }

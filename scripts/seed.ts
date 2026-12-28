@@ -29,16 +29,26 @@ const db = drizzle(client, { schema: s });
 
 const PLACEHOLDERS = path.join(process.cwd(), "public", "placeholders");
 
+// Hex, not hsl(): the app's SVG renderer doesn't know hsl().
+function hex(hue: number, saturation: number, light: number): string {
+  const channel = (n: number) => {
+    const k = (n + hue / 30) % 12;
+    const v = light - saturation * Math.min(light, 1 - light) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(v * 255).toString(16).padStart(2, "0");
+  };
+  return `#${channel(0)}${channel(8)}${channel(4)}`;
+}
+
 // A flat placeholder picture: two-tone gradient, soft shapes, and a label.
 function placeholder(name: string, label: string, hue: number, w = 800, h = 1000): string {
   fs.mkdirSync(PLACEHOLDERS, { recursive: true });
   const esc = label.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="hsl(${hue} 45% 32%)"/><stop offset="1" stop-color="hsl(${(hue + 40) % 360} 55% 14%)"/></linearGradient></defs>
-<rect width="100%" height="100%" fill="url(#g)"/>
-<circle cx="${w * 0.72}" cy="${h * 0.3}" r="${Math.min(w, h) * 0.28}" fill="hsl(${(hue + 20) % 360} 60% 60% / 0.25)"/>
-<rect x="${w * 0.12}" y="${h * 0.45}" width="${w * 0.4}" height="${h * 0.3}" rx="12" fill="hsl(${hue} 30% 90% / 0.12)"/>
+<stop offset="0" stop-color="${hex(hue, 0.45, 0.32)}"/><stop offset="1" stop-color="${hex((hue + 40) % 360, 0.55, 0.14)}"/></linearGradient></defs>
+<rect width="${w}" height="${h}" fill="url(#g)"/>
+<circle cx="${w * 0.72}" cy="${h * 0.3}" r="${Math.min(w, h) * 0.28}" fill="${hex((hue + 20) % 360, 0.6, 0.6)}" fill-opacity="0.25"/>
+<rect x="${w * 0.12}" y="${h * 0.45}" width="${w * 0.4}" height="${h * 0.3}" rx="12" fill="${hex(hue, 0.3, 0.9)}" fill-opacity="0.12"/>
 <text x="${w / 2}" y="${h - 48}" fill="#fff" font-family="Arial, sans-serif" font-size="${Math.round(w / 22)}" font-weight="700" text-anchor="middle" letter-spacing="2">${esc.toUpperCase()}</text>
 </svg>`;
   fs.writeFileSync(path.join(PLACEHOLDERS, `${name}.svg`), svg);

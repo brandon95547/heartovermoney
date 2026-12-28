@@ -7,6 +7,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/event-client";
 import { Composer, ConnectButton, ConversationEffects } from "@/components/messenger";
+import { SafetyMenu } from "@/components/safety-menu";
 import { PageHeader, Skeleton } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { dayAndTime } from "@/lib/format";
@@ -44,7 +45,10 @@ async function Conversation({ params }: { params: PageProps<"/chat/[username]">[
         right={<ConnectButton username={peer.username} name={peer.displayName} state={peer.state} canConnect={peer.canConnect} />} />
       <AutoRefresh seconds={5} />
       <ConversationEffects username={peer.username} latest={messages.at(-1)?.id ?? null} />
-      {peer.tagline && <p className="border-b border-line px-5 py-2 text-center text-sm text-muted">{peer.tagline}</p>}
+      <div className="flex min-h-11 items-center gap-2 border-b border-line pl-5 pr-3 text-sm text-muted">
+        <p className="min-w-0 flex-1">{peer.tagline}</p>
+        <SafetyMenu username={peer.username} />
+      </div>
       <ol className="flex flex-col gap-1.5 px-4 pb-28 pt-4">
         {messages.length ? messages.map((m, i) => {
           const gap = i === 0 || m.createdAt.getTime() - messages[i - 1].createdAt.getTime() > GAP_MS;

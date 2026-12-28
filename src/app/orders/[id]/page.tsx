@@ -3,14 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { asc, eq } from "drizzle-orm";
 import { Check } from "lucide-react";
-import { db, schema as s } from "@/db";
 import { OrderLines } from "@/components/order-lines";
 import { PageHeader, Skeleton, buttonClass } from "@/components/ui";
 import { requireUser } from "@/lib/dal";
 import { certificatePath } from "@/lib/certificates";
-import { getOwnOrder } from "@/lib/queries";
+import { whereOrderIs } from "@/lib/orders-text";
+import { getOwnOrder, orderResults } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -30,16 +29,7 @@ async function Order({ params }: { params: PageProps<"/orders/[id]">["params"] }
   if (!found) notFound();
   const { order, items } = found;
   if (order.status === "pending") redirect(`/orders/${id}/pay`);
-  const [editions, [event]] = await Promise.all([
-    db.select({ code: s.editions.certificateCode, number: s.editions.number, title: s.artworks.title, size: s.artworks.editionSize })
-      .from(s.editions).innerJoin(s.artworks, eq(s.artworks.id, s.editions.artworkId)).where(eq(s.editions.orderId, id))
-      .orderBy(asc(s.artworks.title), asc(s.editions.number)),
-    order.eventId ? db.select({ slug: s.events.slug }).from(s.events).where(eq(s.events.id, order.eventId)).limit(1) : [],
-  ]);
-  const pickup = order.kind === "food" ? "Pick it up at the bar."
-    : order.kind === "membership" ? "Your monthly membership. It renews until you cancel."
-    : order.kind === "ticket" ? "Show your name at the door."
-    : "Claim it at the door of the event.";
+  const { editions, eventSlug } = await orderResults(order);
 
   return (
     <div className="space-y-6 p-5">
@@ -58,9 +48,7 @@ async function Order({ params }: { params: PageProps<"/orders/[id]">["params"] }
         <p className="rounded-md bg-alert/10 p-3 text-sm text-alert">This order was refunded.</p>
       ) : (
         <p className="text-sm">
-          {order.fulfillment === "ship"
-            ? `${order.fulfilledAt ? "Shipped" : "Shipping"} to: ${order.shipAddress}${order.trackingNumber ? ` · Tracking ${order.trackingNumber}` : ""}`
-            : order.fulfilledAt ? "Handed over. Thank you." : pickup}
+          {whereOrderIs(order)}
         </p>
       )}
       {editions.length > 0 && (
@@ -76,7 +64,7 @@ async function Order({ params }: { params: PageProps<"/orders/[id]">["params"] }
       )}
       {order.kind === "art" ? <Link href="/vault" className={buttonClass("outline", "w-full")}>Open your Vault</Link>
         : order.kind === "membership" ? <Link href="/membership" className={buttonClass("outline", "w-full")}>Your membership</Link>
-        : event ? <Link href={`/events/${event.slug}`} className={buttonClass("outline", "w-full")}>Back to the event</Link>
+        : eventSlug ? <Link href={`/events/${eventSlug}`} className={buttonClass("outline", "w-full")}>Back to the event</Link>
         : <Link href="/profile#orders" className={buttonClass("outline", "w-full")}>Your orders</Link>}
       <div className="flex justify-center gap-6 text-sm font-semibold">
         <Link href="/profile#orders" className="underline">All your orders</Link>

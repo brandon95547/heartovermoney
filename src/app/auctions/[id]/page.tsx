@@ -10,7 +10,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { Gallery } from "@/components/gallery";
 import { LotActions } from "@/components/shop-forms";
 import { PageHeader, ProgressBar, Skeleton, buttonClass } from "@/components/ui";
-import { PHASE_TITLE, bidPrice, bidStanding, canBidOn, lotPhase, minimumBid, refreshSeconds } from "@/lib/auctions";
+import { PHASE_TITLE, bidPrice, bidStanding, canBidOn, lotPhase, minimumBid, refreshSeconds, lotNote } from "@/lib/auctions";
 import { getUser } from "@/lib/dal";
 import { dayAndTime, eventDate, money, timeLeft } from "@/lib/format";
 import { withNext } from "@/lib/next-path";
@@ -55,13 +55,7 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
   const price = bidPrice(lot, phase);
   const here = `/auctions/${lot.id}`;
   const standing = phase === "live" ? bidStanding(myBids?.get(lot.id), lot.topBidCents) : null;
-  // What a visitor who can't act yet needs to do, and where that link goes.
-  const note = closed ? null
-    : !user ? { text: before ? "Buy Now is an early deal for VIP members." : "Sign in to bid.", link: withNext("/signin", here), label: "Sign in" }
-    : phase === "early" && !vip ? { text: "Buy Now before the event is an early deal for VIP members.", link: withNext("/membership", here), label: "Become a VIP" }
-    : live && !canBidOn(lot, vip) ? { text: "Bidding on art is for VIP members.", link: withNext("/membership", here), label: "Become a VIP" }
-    : before && !lot.isArt ? { text: "Everyone signed in can bid when the live auction opens.", link: null, label: "" }
-    : null;
+  const note = lotNote(lot, phase, user);
 
   // One box around it all, so the bar with the buttons can stick from the top of the page down.
   return (
@@ -122,7 +116,7 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
             buyNowLabel="Buy Now" />
           {note && (
             <p className="text-xs text-vip">
-              {note.text}{note.link && <> <Link href={note.link} className="font-semibold underline">{note.label}</Link>{note.label === "Become a VIP" ? ` from ${VIP_FROM} a month.` : "."}</>}
+              {note.text}{note.to && <> <Link href={withNext(note.to, here)} className="font-semibold underline">{note.to === "/signin" ? "Sign in" : "Become a VIP"}</Link>{note.to === "/membership" ? ` from ${VIP_FROM} a month.` : "."}</>}
             </p>
           )}
         </div>

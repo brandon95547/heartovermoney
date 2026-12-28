@@ -7,7 +7,7 @@ import { Empty, PageHeader, Skeleton, buttonClass } from "@/components/ui";
 import { setCartQuantity } from "@/app/actions/shop";
 import { getUser } from "@/lib/dal";
 import { readGuestCart } from "@/lib/guest-cart";
-import { VIP_FROM, needsVip } from "@/lib/membership";
+import { VIP_FROM, cartNeedsVip } from "@/lib/membership";
 import { withNext } from "@/lib/next-path";
 import { money } from "@/lib/format";
 import { getCart, getGuestCart } from "@/lib/queries";
@@ -37,8 +37,7 @@ async function Cart() {
     );
   }
   const total = items.reduce((t, i) => t + i.priceCents * i.quantity, 0);
-  const now = new Date();
-  const vipOnly = items.some((i) => needsVip(i.kind) || (i.releasesAt && i.releasesAt > now));
+  const vipOnly = cartNeedsVip(items);
   return (
     <div className="space-y-6 p-5">
       <ul className="divide-y divide-line">

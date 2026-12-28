@@ -7,6 +7,7 @@ import { cache } from "react";
 import { connection } from "next/server";
 import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { photosFor } from "@/lib/blocks";
 import { isUuid } from "@/lib/admin-forms";
 import type { TierId } from "@/lib/membership";
 import { PLACED } from "@/lib/payments/placed";
@@ -293,7 +294,7 @@ export async function listPhotos(eventId: string | null, viewerId?: string) {
       : sql<boolean>`false`,
   }).from(s.photos).innerJoin(s.users, eq(s.users.id, s.photos.userId))
     .innerJoin(s.events, eq(s.events.id, s.photos.eventId)).innerJoin(s.cities, eq(s.cities.id, s.events.cityId))
-    .where(and(isNull(s.photos.removedAt), eventId ? eq(s.photos.eventId, eventId) : undefined))
+    .where(and(isNull(s.photos.removedAt), eventId ? eq(s.photos.eventId, eventId) : undefined, ...photosFor(viewerId)))
     .orderBy(desc(s.photos.createdAt)).limit(100);
 }
 
@@ -446,6 +447,17 @@ export async function getOwnOrder(id: string, userId: string) {
   return order ? { order, items: await db.select().from(s.orderItems).where(eq(s.orderItems.orderId, id)) } : null;
 }
 
+// What a paid order led to: the certificate of each numbered piece, and the event it was for.
+export async function orderResults(order: { id: string; eventId: string | null }) {
+  const [editions, [event]] = await Promise.all([
+    db.select({ code: s.editions.certificateCode, number: s.editions.number, title: s.artworks.title, size: s.artworks.editionSize })
+      .from(s.editions).innerJoin(s.artworks, eq(s.artworks.id, s.editions.artworkId)).where(eq(s.editions.orderId, order.id))
+      .orderBy(asc(s.artworks.title), asc(s.editions.number)),
+    order.eventId ? db.select({ slug: s.events.slug }).from(s.events).where(eq(s.events.id, order.eventId)).limit(1) : [],
+  ]);
+  return { editions, eventSlug: event?.slug ?? null };
+}
+
 export type SearchFilters = { available?: boolean; type?: "art" | "merch" | "shoes" };
 
 // Products search: art, auction lots, collections and artists. `available` leaves out sold-out
@@ -516,7 +528,7 @@ export async function filmForCity(citySlug: string) {
 }
 
 // Posts search: photos on the walls (by caption, poster or city), events and films.
-export async function searchPosts(term: string) {
+export async function searchPosts(term: string, viewerId?: string) {
   await connection();
   const like = `%${term.replace(/[%_]/g, "")}%`;
   const [photos, events, films] = await Promise.all([
@@ -525,7 +537,7 @@ export async function searchPosts(term: string) {
       eventSlug: s.events.slug, eventTitle: s.events.title, cityName: s.cities.name,
     }).from(s.photos).innerJoin(s.users, eq(s.users.id, s.photos.userId))
       .innerJoin(s.events, eq(s.events.id, s.photos.eventId)).innerJoin(s.cities, eq(s.cities.id, s.events.cityId))
-      .where(and(isNull(s.photos.removedAt), or(ilike(s.photos.caption, like), ilike(s.users.username, like), ilike(s.cities.name, like),
+      .where(and(isNull(s.photos.removedAt), ...photosFor(viewerId), or(ilike(s.photos.caption, like), ilike(s.users.username, like), ilike(s.cities.name, like),
         ilike(s.events.title, like), sql`${s.photos.hashtags}::text ilike ${`%${term.replace(/^#/, "").replace(/[%_]/g, "")}%`}`)))
       .orderBy(desc(s.photos.createdAt)).limit(30),
     db.select({ slug: s.events.slug, title: s.events.title, startsAt: s.events.startsAt, cityName: s.cities.name })
@@ -536,14 +548,4 @@ export async function searchPosts(term: string) {
       .where(or(ilike(s.films.title, like), ilike(s.films.summary, like), ilike(s.cities.name, like))).limit(10),
   ]);
   return { photos, events, films };
-}
-
-// An event's attendee list for the Connections Messenger: the other registered guests who
-// chose to be listed (Settings), with the line about themselves from the card process.
-export async function listAttendees(eventId: string, exceptUserId: string) {
-  await connection();
-  return db.select({ id: s.users.id, displayName: s.users.displayName, username: s.users.username, tagline: s.users.tagline })
-    .from(s.registrations).innerJoin(s.users, eq(s.users.id, s.registrations.userId))
-    .where(and(eq(s.registrations.eventId, eventId), eq(s.users.listedAsAttendee, true), sql`${s.users.id} <> ${exceptUserId}`))
-    .orderBy(asc(s.registrations.createdAt));
 }

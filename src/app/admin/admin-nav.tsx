@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 const TABS = [
   ["/admin", "Dashboard"], ["/admin/orders", "Orders"], ["/admin/art", "Art"], ["/admin/editions", "Editions"],
   ["/admin/events", "Events"], ["/admin/cards", "Cards"], ["/admin/auctions", "Auctions"], ["/admin/members", "Members"],
-  ["/admin/content", "Content"], ["/admin/photos", "Photos"], ["/admin/messages", "Messages"], ["/admin/check-in", "Check-in"],
+  ["/admin/content", "Content"], ["/admin/photos", "Photos"], ["/admin/reports", "Reports"], ["/admin/messages", "Messages"], ["/admin/check-in", "Check-in"],
   ["/admin/activity", "Activity"],
 ] as const;
 

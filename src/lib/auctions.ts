@@ -71,3 +71,13 @@ export function refreshSeconds(phases: LotPhase[]): number | null {
   if (phases.includes("live")) return 5;
   return phases.some((p) => p !== "closed") ? 30 : null;
 }
+
+// What a visitor who can't buy or bid on a lot yet needs to do, and where that starts.
+export function lotNote(lot: { isArt: boolean }, phase: LotPhase, viewer: { isVip: boolean } | null): { text: string; to: "/signin" | "/membership" | null } | null {
+  const before = phase === "early" || phase === "preview";
+  if (phase === "closed") return null;
+  if (!viewer) return { text: before ? "Buy Now is an early deal for VIP members." : "Sign in to bid.", to: "/signin" };
+  if (phase === "early" && !viewer.isVip) return { text: "Buy Now before the event is an early deal for VIP members.", to: "/membership" };
+  if (phase === "live" && !canBidOn(lot, viewer.isVip)) return { text: "Bidding on art is for VIP members.", to: "/membership" };
+  return before && !lot.isArt ? { text: "Everyone signed in can bid when the live auction opens.", to: null } : null;
+}

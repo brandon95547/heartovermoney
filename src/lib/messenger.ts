@@ -10,6 +10,7 @@
 import "server-only";
 import { and, asc, desc, eq, gt, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
+import { notBlocked } from "@/lib/blocks";
 
 export const CONNECTIONS_OPEN_MS = 86_400_000;
 export const connectionsCloseAt = (startsAt: Date) => new Date(startsAt.getTime() + CONNECTIONS_OPEN_MS);
@@ -49,6 +50,7 @@ export async function listConversations(me: string, eventId: string | null) {
       ${asked(me, sql`l.other_id`)} as mine, ${asked(sql`l.other_id`, me)} as theirs,
       ${eventId ? registered(eventId, sql`l.other_id`) : sql`false`} as at_event
     from latest l join users u on u.id = l.other_id
+    where ${notBlocked(me, sql`l.other_id`)}
     order by l.created_at desc`);
   return rows
     .filter((r) => (r.mine && r.theirs) || r.at_event)
@@ -66,7 +68,7 @@ export async function listGuests(eventId: string, me: string) {
     username: s.users.username, displayName: s.users.displayName, tagline: s.users.tagline,
     mine: asked(me, s.users.id), theirs: asked(s.users.id, me),
   }).from(s.registrations).innerJoin(s.users, eq(s.users.id, s.registrations.userId))
-    .where(and(eq(s.registrations.eventId, eventId), eq(s.users.listedAsAttendee, true), sql`${s.users.id} <> ${me}`))
+    .where(and(eq(s.registrations.eventId, eventId), eq(s.users.listedAsAttendee, true), sql`${s.users.id} <> ${me}`, notBlocked(me, s.users.id)))
     .orderBy(asc(s.registrations.createdAt));
   return rows.map(({ mine, theirs, ...g }) => ({ ...g, state: stateOf(mine, theirs) }));
 }
@@ -82,7 +84,7 @@ export async function getPeer(me: string, username: string) {
     bothAtEvent: event ? sql<boolean>`${registered(event.id, me)} and ${registered(event.id, s.users.id)}` : sql<boolean>`false`,
     metAt: sql<string | null>`(select c.event_id from connections c where c.user_id = ${me} and c.other_id = ${s.users.id})`,
     talked: sql<boolean>`exists (select 1 from messages m where (m.sender_id = ${me} and m.recipient_id = ${s.users.id}) or (m.sender_id = ${s.users.id} and m.recipient_id = ${me}))`,
-  }).from(s.users).where(eq(s.users.username, username)).limit(1);
+  }).from(s.users).where(and(eq(s.users.username, username), notBlocked(me, s.users.id))).limit(1);
   if (!p || p.id === me) return null;
   const state = stateOf(p.mine, p.theirs);
   const atEvent = p.bothAtEvent && (p.listed || p.talked);

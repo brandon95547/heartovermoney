@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/logo";
+import { appleConfigured } from "@/lib/apple";
 import { Skeleton } from "@/components/ui";
 import { SignUpForm } from "../auth-forms";
 
@@ -14,7 +15,7 @@ export default function SignUpPage() {
       <Link href="/" className="self-end text-sm">Skip</Link>
       {/* Laid out like sign in (screen design page 1), which is the only account screen. */}
       <div className="flex flex-1 items-center justify-center py-16"><Logo size={104} /></div>
-      <Suspense fallback={<Skeleton className="h-64" />}><SignUpForm /></Suspense>
+      <Suspense fallback={<Skeleton className="h-64" />}><SignUpForm apple={appleConfigured()} /></Suspense>
     </main>
   );
 }

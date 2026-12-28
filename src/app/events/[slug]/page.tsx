@@ -42,10 +42,10 @@ async function Overview({ params }: { params: PageProps<"/events/[slug]">["param
   const found = await getEvent(slug);
   if (!found) notFound();
   const { event, cityName } = found;
-  const [user, score, photos, menu] = await Promise.all([
-    getUser(),
+  const user = await getUser();
+  const [score, photos, menu] = await Promise.all([
     getScoreboard(event),
-    listPhotos(event.id),
+    listPhotos(event.id, user?.id),
     listMenu(event.id),
   ]);
   const days = Math.max(0, Math.ceil((event.startsAt.getTime() - new Date().getTime()) / 86_400_000));

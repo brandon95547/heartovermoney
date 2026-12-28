@@ -4,10 +4,13 @@
 // conversation read. Who may do what is decided in lib/messenger (getPeer).
 import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { getUser } from "@/lib/dal";
 import { getPeer } from "@/lib/messenger";
+import { postingProblem } from "@/lib/posting-check";
+import { notify } from "@/lib/push";
 
 export type MessageState = { error?: string; sent?: number } | undefined;
 
@@ -21,9 +24,12 @@ export async function sendMessage(_: MessageState, form: FormData): Promise<Mess
   if (!user) return { error: "Sign in to send messages." };
   const parsed = Message.safeParse({ to: form.get("to"), body: form.get("body") ?? "" });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const problem = postingProblem(parsed.data.body);
+  if (problem) return { error: problem };
   const peer = await getPeer(user.id, parsed.data.to);
   if (!peer) return { error: "This conversation has closed." };
   await db.insert(s.messages).values({ eventId: peer.eventId, senderId: user.id, recipientId: peer.id, body: parsed.data.body });
+  after(() => notify([peer.id], { title: user.displayName, body: "Sent you a message.", path: `/chat/${user.username}` }));
   revalidatePath(`/chat/${peer.username}`);
   return { sent: Date.now() };
 }

@@ -8,7 +8,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
 import { getUser } from "@/lib/dal";
-import { createSession } from "@/lib/session";
+import { deleteAccount } from "@/lib/delete-account";
+import { SquareError } from "@/lib/payments/square";
+import { postingProblem } from "@/lib/posting-check";
+import { createSession, deleteSession } from "@/lib/session";
 import { TOO_MANY_TRIES, startTry } from "@/lib/sign-in-limit";
 
 export type AccountState = { error?: string; ok?: string } | undefined;
@@ -32,6 +35,8 @@ export async function updateProfile(_: AccountState, form: FormData): Promise<Ac
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const { displayName, tagline, shipAddress } = parsed.data;
   if (shipAddress && shipAddress.length < 10) return { error: "Enter the full shipping address, or leave it empty." };
+  const crude = postingProblem(displayName, tagline);
+  if (crude) return { error: crude };
   await db.update(s.users).set({ displayName, tagline: tagline || null, shipAddress: shipAddress || null }).where(eq(s.users.id, user.id));
   revalidatePath("/settings");
   return { ok: "Saved." };
@@ -79,4 +84,21 @@ export async function toggleFollow(form: FormData) {
   else await db.insert(s.follows).values({ userId: user.id, artistId: artist.id }).onConflictDoNothing();
   revalidatePath(`/artists/${slug}`);
   revalidatePath("/");
+}
+
+// Settings: delete the account for good. Typing the word is the confirmation; people who came
+// through Google or Apple have no password to ask for.
+export async function deleteMyAccount(_: AccountState, form: FormData): Promise<AccountState> {
+  const user = await signedIn("/settings");
+  if (String(form.get("confirm") ?? "").trim().toLowerCase() !== "delete") return { error: "Type DELETE to confirm." };
+  if (user.role === "admin") return { error: "Admin accounts can't be deleted here. Ask another admin to change the role first." };
+  try {
+    await deleteAccount(user.id);
+  } catch (err) {
+    if (!(err instanceof SquareError)) throw err;
+    console.error("[delete account] membership not ended:", err);
+    return { error: "We couldn't end your membership just now, so nothing was deleted. Please try again in a few minutes." };
+  }
+  await deleteSession();
+  redirect("/");
 }

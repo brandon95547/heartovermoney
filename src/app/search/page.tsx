@@ -8,6 +8,7 @@ import { Search as SearchIcon } from "lucide-react";
 import { ArtImage } from "@/components/art-image";
 import { ArtworkCard, LotCard } from "@/components/cards";
 import { Empty, PageHeader, SectionLabel, Skeleton } from "@/components/ui";
+import { getUser } from "@/lib/dal";
 import { eventDate, filmKindLabel } from "@/lib/format";
 import { search, searchPosts, type SearchFilters } from "@/lib/queries";
 
@@ -120,7 +121,7 @@ async function ProductResults({ q, filters }: { q: string; filters: SearchFilter
 }
 
 async function PostsResults({ q }: { q: string }) {
-  const r = await searchPosts(q);
+  const r = await searchPosts(q, (await getUser())?.id);
   if (!r.photos.length && !r.events.length && !r.films.length) return <Empty>Nothing in Posts matches “{q}”.</Empty>;
   return (
     <div className="space-y-8">

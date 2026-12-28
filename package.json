@@ -13,6 +13,7 @@
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
     "square:plans": "tsx --conditions=react-server --env-file=.env.local scripts/square-plans.ts",
     "test": "export DATABASE_URL=${TEST_DATABASE_URL:-postgres://hom:hom@localhost:5434/heartovermoney_test} && tsx scripts/test-db.ts && tsx --conditions=react-server --test --test-force-exit tests/*.test.ts",
+    "test:http": "tsx --conditions=react-server --test --test-force-exit tests/http/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -20,7 +21,7 @@
     "drizzle-orm": "^0.45.4",
     "jose": "^6.2.13",
     "lucide-react": "^1.61.0",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "nodemailer": "^10.2.1",
     "postgres": "^3.4.9",
     "qrcode": "^1.5.4",
@@ -38,7 +39,7 @@
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"

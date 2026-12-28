@@ -26,15 +26,16 @@ function PasswordField({ autoComplete }: { autoComplete: string }) {
   );
 }
 
-// The form's own error, or one Google sign-in sent back (`?error=google`).
-const GOOGLE_ERRORS: Record<string, string> = {
+// The form's own error, or one Google or Apple sent back (`?error=google`).
+const OUTSIDE_ERRORS: Record<string, string> = {
   google: "Signing in with Google didn't go through. Please try again.",
   "google-setup": "Sign in with Google isn't switched on yet.",
+  apple: "Signing in with Apple didn't go through. Please try again.",
 };
 
 function FormError({ state }: { state: AuthState }) {
-  const fromGoogle = GOOGLE_ERRORS[useSearchParams().get("error") ?? ""];
-  const error = state?.error ?? fromGoogle;
+  const fromOutside = OUTSIDE_ERRORS[useSearchParams().get("error") ?? ""];
+  const error = state?.error ?? fromOutside;
   return error ? <p role="alert" className="text-center text-sm text-alert">{error}</p> : null;
 }
 
@@ -50,6 +51,27 @@ function GoogleButton({ next }: { next: string }) {
       </svg>
       Continue with Google
     </a>
+  );
+}
+
+// Shown once Sign in with Apple is set up (APPLE_SERVICE_ID).
+function AppleButton({ next }: { next: string }) {
+  return (
+    <a href={`/auth/apple?next=${encodeURIComponent(next)}`} className={buttonClass("outline", "w-full gap-3 uppercase tracking-[0.08em]")}>
+      <svg viewBox="0 0 384 512" aria-hidden className="h-5 shrink-0" fill="currentColor">
+        <path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z" />
+      </svg>
+      Continue with Apple
+    </a>
+  );
+}
+
+// Posting is for people who agreed to the rules (Apple asks for this of any app with posts).
+function Agreement() {
+  return (
+    <p className="text-center text-xs text-muted">
+      By creating an account you agree to the <Link href="/terms" className="underline">Terms</Link> and <Link href="/privacy" className="underline">Privacy Policy</Link>.
+    </p>
   );
 }
 
@@ -69,7 +91,7 @@ function EmailField({ defaultValue }: { defaultValue?: string }) {
   );
 }
 
-export function SignInForm() {
+export function SignInForm({ apple }: { apple: boolean }) {
   const next = useSearchParams().get("next") ?? "/";
   const { state, pending, form } = useKeptForm(signIn);
   return (
@@ -84,6 +106,7 @@ export function SignInForm() {
       <p className="text-center"><Link href="/reset-password" className="text-xs font-semibold uppercase tracking-[0.15em] text-muted underline-offset-4 hover:underline">Forgot details?</Link></p>
       <p className="py-1 text-center text-xs text-muted">OR</p>
       <GoogleButton next={next} />
+      {apple && <AppleButton next={next} />}
       <Link href={`/signup?next=${encodeURIComponent(next)}`} className={buttonClass("outline", "w-full uppercase tracking-[0.2em]")}>
         Create account
       </Link>
@@ -91,7 +114,7 @@ export function SignInForm() {
   );
 }
 
-export function SignUpForm() {
+export function SignUpForm({ apple }: { apple: boolean }) {
   const next = useSearchParams().get("next") ?? "/";
   const { state, pending, form } = useKeptForm(signUp);
   return (
@@ -105,9 +128,11 @@ export function SignUpForm() {
       </button>
       <p className="py-1 text-center text-xs text-muted">OR</p>
       <GoogleButton next={next} />
+      {apple && <AppleButton next={next} />}
       <p className="text-center text-sm">
         Already have an account? <Link href={`/signin?next=${encodeURIComponent(next)}`} className="font-semibold underline">Sign in</Link>
       </p>
+      <Agreement />
     </form>
   );
 }
