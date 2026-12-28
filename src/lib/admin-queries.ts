@@ -1,7 +1,8 @@
 // Read queries for the admin panel. Server-only, and per request like the site's own.
 import "server-only";
 import { connection } from "next/server";
-import { type AnyColumn, and, asc, desc, eq, getTableColumns, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { type AnyColumn, and, asc, desc, eq, getTableColumns, gt, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
 import { db, schema as s } from "@/db";
 import { CLUB_TIER_IDS } from "@/lib/membership";
 
@@ -61,7 +62,10 @@ export async function listOrders(filter: OrderFilter = {}) {
     .where(where.length ? and(...where) : undefined).orderBy(desc(s.orders.createdAt)).limit(filter.limit ?? 200);
 }
 
-const issued = sql<number>`(select count(*)::int from ${s.editions} where ${s.editions.artworkId} = ${s.artworks.id})`;
+// The matches in these counts go through eq(): in a query on one table, Drizzle drops the table
+// name from columns written straight into the sql, and `artists.id` would be read as the piece's own.
+const countOf = (table: PgTable, match: SQL) => sql<number>`(select count(*)::int from ${table} where ${match})`;
+const issued = countOf(s.editions, eq(s.editions.artworkId, s.artworks.id));
 
 export async function listAdminArtworks() {
   await connection();
@@ -87,7 +91,7 @@ export async function listAllArtists() {
   await connection();
   return db.select({
     id: s.artists.id, slug: s.artists.slug, name: s.artists.name, bio: s.artists.bio,
-    pieces: sql<number>`(select count(*)::int from ${s.artworks} where ${s.artworks.artistId} = ${s.artists.id})`,
+    pieces: countOf(s.artworks, eq(s.artworks.artistId, s.artists.id)),
   }).from(s.artists).orderBy(asc(s.artists.name));
 }
 
@@ -101,7 +105,7 @@ export async function listAllCities() {
   await connection();
   return db.select({
     id: s.cities.id, slug: s.cities.slug, name: s.cities.name, state: s.cities.state, visitedOn: s.cities.visitedOn, heroImage: s.cities.heroImage,
-    pieces: sql<number>`(select count(*)::int from ${s.artworks} where ${s.artworks.cityId} = ${s.cities.id})`,
+    pieces: countOf(s.artworks, eq(s.artworks.cityId, s.cities.id)),
   }).from(s.cities).orderBy(asc(s.cities.visitedOn), asc(s.cities.name));
 }
 
