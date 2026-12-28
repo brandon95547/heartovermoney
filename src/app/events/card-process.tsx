@@ -21,7 +21,7 @@ type JokerChoice = "kept" | "gift_card";
 function Card({ type, selected, onSelect }: { type: CardType; selected: boolean; onSelect: () => void }) {
   return (
     <button type="button" onClick={onSelect} aria-pressed={selected} aria-label={`${type.name} card`}
-      className={`block w-full rounded-md transition-transform ${selected ? "scale-105 ring-4 ring-white" : "opacity-90"}`}>
+      className={`block w-full rounded-md transition-transform ${selected ? "scale-105 ring-4 ring-white" : "brightness-90"}`}>
       <CardFace type={type} corners sizes="(max-width: 768px) 30vw, 200px" className="bg-white text-ink" />
     </button>
   );

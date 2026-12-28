@@ -28,12 +28,12 @@ body {
   color: var(--color-ink);
 }
 
-/* The onboarding background: a dark chevron pattern, as on the "Select your favorite" screen. */
+/* The onboarding background: Jesse's chevron (CHEVRON-GRAY), one repeat of it in
+   public/chevrons.svg, drawn tall and dark as on his "Select your favorite" screen, with the
+   top of the page left plain. */
 .chevrons {
-  background-color: #000;
-  background-image: linear-gradient(135deg, #1b1b1b 25%, transparent 25%),
-    linear-gradient(225deg, #1b1b1b 25%, transparent 25%);
-  background-size: 28px 28px;
+  background: linear-gradient(#000 4rem, transparent 8rem) no-repeat,
+    url("/chevrons.svg") 50% 4rem / 33px 45px, #000;
 }
 
 /* Full-screen photo wall: one photo per screen, snapping. */
