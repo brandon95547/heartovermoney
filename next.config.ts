@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   // back arrow, or Profile's settings gear). Build errors still show in the overlay.
   devIndicators: false,
   partialPrefetching: true,
+  // AVIF is about a quarter smaller than WebP here; a browser without it gets WebP.
+  images: { formats: ["image/avif", "image/webp"] },
   // Lots moved from /auction/:id to /auctions/:id, beside the new Auctions page.
   async redirects() {
     return [{ source: "/auction/:id", destination: "/auctions/:id", permanent: true }];
