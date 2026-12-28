@@ -2,7 +2,8 @@
 // section's homepage for the current event (the client, October 2026). Down the left, the
 // posts: photos attached to the event, each opening full screen on the photo wall (page 9),
 // with + on top for a signed-in guest to post one. Beside them, as in the design, the event
-// contract's progress, its story and its documents. Swipe right to left for the details.
+// contract's progress, links to the scoreboard and the menu, its story and its documents.
+// Swiping right to left opens the scoreboard too.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -13,9 +14,12 @@ import { SiteMenu, SiteMenuFallback } from "@/components/site-menu";
 import { PageHeader, ProgressBar, Skeleton, buttonClass } from "@/components/ui";
 import { getUser } from "@/lib/dal";
 import { money } from "@/lib/format";
-import { getEvent, getScoreboard, getTicket, listPhotos } from "@/lib/queries";
+import { getEvent, getScoreboard, getTicket, listMenu, listPhotos } from "@/lib/queries";
 import { ticketPrice } from "@/lib/tickets";
 import { EventHeading } from "./event-heading";
+
+// Side by side where both fit, one under the other where they don't.
+const more = "h-10 min-w-fit flex-1 whitespace-nowrap px-4 text-xs";
 
 export default function EventOverviewPage(props: PageProps<"/events/[slug]">) {
   return (
@@ -31,10 +35,11 @@ async function Overview({ params }: { params: PageProps<"/events/[slug]">["param
   const found = await getEvent(slug);
   if (!found) notFound();
   const { event, cityName } = found;
-  const [user, score, photos] = await Promise.all([
+  const [user, score, photos, menu] = await Promise.all([
     getUser(),
     getScoreboard(event),
     listPhotos(event.id),
+    listMenu(event.id),
   ]);
   const days = Math.max(0, Math.ceil((event.startsAt.getTime() - new Date().getTime()) / 86_400_000));
   const ticket = user ? await getTicket(event.id, user.id) : null;
@@ -75,6 +80,10 @@ async function Overview({ params }: { params: PageProps<"/events/[slug]">["param
           <Link href={`/events/${slug}/tickets`} className={buttonClass(ticket ? "outline" : "black", "h-10 w-full text-xs")}>
             {ticket ? "Your ticket" : `Tickets${price ? ` from ${money(Math.min(price.cents, event.vipEntryCents))}` : ""}`}
           </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/events/${slug}/details`} className={buttonClass("quiet", more)}>Scoreboard</Link>
+            {menu.length > 0 && <Link href={`/events/${slug}/menu`} className={buttonClass("quiet", more)}>Food + drink</Link>}
+          </div>
           <p className="text-xs leading-relaxed">{event.description}</p>
           {event.documents.length > 0 && (
             <ul className="divide-y divide-paper overflow-hidden rounded-md bg-fog">
