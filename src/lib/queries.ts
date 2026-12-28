@@ -9,8 +9,11 @@ import type { TierId } from "@/lib/membership";
 import { clubSeatsTaken as seatsTaken, tierSeatsTaken as tierTaken } from "@/lib/membership-seats";
 
 const soldCount = sql<number>`(select count(*)::int from ${s.editions} where ${s.editions.artworkId} = ${s.artworks.id})`;
-const topBid = sql<number | null>`(select max(${s.bids.amountCents}) from ${s.bids} where ${s.bids.lotId} = ${s.lots.id})`;
-const bidCount = sql<number>`(select count(*)::int from ${s.bids} where ${s.bids.lotId} = ${s.lots.id})`;
+// The match goes through eq(): in a query on one table, Drizzle drops the table name from columns
+// written straight into the sql, and `lots.id` would then be read as the bid's own id.
+const lotBids = sql`from ${s.bids} where ${eq(s.bids.lotId, s.lots.id)}`;
+const topBid = sql<number | null>`(select max(${s.bids.amountCents}) ${lotBids})`;
+const bidCount = sql<number>`(select count(*)::int ${lotBids})`;
 
 const artworkCard = {
   id: s.artworks.id, slug: s.artworks.slug, title: s.artworks.title, kind: s.artworks.kind,
@@ -59,9 +62,13 @@ const lotCard = {
 // A lot is on the site from its listing time (at once when it has none).
 const listed = sql`(${s.lots.listedAt} is null or ${s.lots.listedAt} <= now())`;
 
+// Lots that can still be won, the soonest to end first. A lot stays "open" after its end time
+// until it is settled, so the time is checked too.
 export async function listOpenLots(limit = 10) {
   await connection();
-  return db.select(lotCard).from(s.lots).where(and(eq(s.lots.status, "open"), listed)).orderBy(asc(s.lots.auctionEndsAt)).limit(limit);
+  return db.select(lotCard).from(s.lots)
+    .where(and(eq(s.lots.status, "open"), gt(s.lots.auctionEndsAt, new Date()), listed))
+    .orderBy(asc(s.lots.auctionEndsAt)).limit(limit);
 }
 
 // Every lot, for the Auctions page: live ones first, then the ones still to come, then the closed.
