@@ -20,9 +20,16 @@ export function Gallery({ images, alt, frame = "aspect-square", sizes, whole = f
   const strip = useRef<HTMLDivElement>(null);
   const many = images.length > 1;
   const show = (i: number) => strip.current?.scrollTo({ left: i * strip.current.clientWidth });
+  // A key press scrolls a strip too little to leave the photo it snaps to, so move a whole one.
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!step || !many) return;
+    e.preventDefault();
+    show(index + step);
+  };
   return (
     <div className="relative" {...(many && { role: "group", "aria-roledescription": "carousel", "aria-label": `Photos of ${alt}` })}>
-      <div ref={strip} tabIndex={many ? 0 : undefined} {...(many && { role: "group", "aria-label": "Photos, scroll sideways" })}
+      <div ref={strip} tabIndex={many ? 0 : undefined} onKeyDown={onKeyDown} {...(many && { role: "group", "aria-label": "Photos, scroll sideways" })}
         className="flex snap-x snap-mandatory overflow-x-auto outline-none [scrollbar-width:none] focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-ink motion-safe:scroll-smooth"
         onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
         {images.map((src, i) => (
