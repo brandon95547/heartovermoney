@@ -28,7 +28,7 @@ export const getUser = cache(async (): Promise<CurrentUser | null> => {
   const session = await readSession();
   if (!session) return null;
   const [u] = await db.select().from(schema.users).where(eq(schema.users.id, session.userId)).limit(1);
-  if (!u) return null;
+  if (!u || u.sessionVersion !== session.version) return null;
   return {
     id: u.id, username: u.username, displayName: u.displayName, email: u.email, tagline: u.tagline,
     role: u.role, membershipTier: u.membershipTier, isVip: isVipMember(u.role, u.membershipTier),

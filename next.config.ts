@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  poweredByHeader: false,
   // No development badge: wherever it sits it covers a control (the bottom navigation, the
   // back arrow, or Profile's settings gear). Build errors still show in the overlay.
   devIndicators: false,

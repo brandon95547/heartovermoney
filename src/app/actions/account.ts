@@ -2,7 +2,7 @@
 
 // The account: profile and membership.
 import bcrypt from "bcryptjs";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -11,6 +11,8 @@ import { getUser } from "@/lib/dal";
 import { TIERS } from "@/lib/membership";
 import { seatProblem } from "@/lib/membership-seats";
 import { safeNext, withNext } from "@/lib/next-path";
+import { createSession } from "@/lib/session";
+import { TOO_MANY_TRIES, startTry } from "@/lib/sign-in-limit";
 
 export type AccountState = { error?: string; ok?: string } | undefined;
 
@@ -52,15 +54,20 @@ export async function updatePreferences(_: AccountState, form: FormData): Promis
   return { ok: "Saved." };
 }
 
+// Changing the password signs out every other device; this one gets a new session.
 export async function changePassword(_: AccountState, form: FormData): Promise<AccountState> {
   const user = await signedIn("/settings");
   const current = String(form.get("current") ?? "");
   const next = String(form.get("password") ?? "");
   if (next.length < 8) return { error: "New passwords need at least 8 characters." };
+  const attempt = await startTry(user.email);
+  if (!attempt) return { error: TOO_MANY_TRIES };
   const [row] = await db.select({ hash: s.users.passwordHash }).from(s.users).where(eq(s.users.id, user.id)).limit(1);
   if (!row || !(await bcrypt.compare(current, row.hash))) return { error: "Your current password isn't right." };
-  await db.update(s.users).set({ passwordHash: await bcrypt.hash(next, 10) }).where(eq(s.users.id, user.id));
-  return { ok: "Your password is changed." };
+  await attempt.clear();
+  await db.update(s.users).set({ passwordHash: await bcrypt.hash(next, 10), sessionVersion: sql`${s.users.sessionVersion} + 1` }).where(eq(s.users.id, user.id));
+  await createSession(user.id);
+  return { ok: "Your password is changed. Other devices are signed out." };
 }
 
 // Test mode: choosing a tier records it; no card is charged until Stripe is set up. `next`

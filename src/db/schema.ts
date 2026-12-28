@@ -26,6 +26,8 @@ export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
+  // Goes up when the password changes. A session made under an older number is signed out.
+  sessionVersion: integer("session_version").notNull().default(0),
   username: text("username").notNull().unique(),
   displayName: text("display_name").notNull(),
   // Onboarding's "Tell us about yourself": a line under the name, as in the messenger.
@@ -54,6 +56,15 @@ export const passwordResets = pgTable("password_resets", {
   usedAt: timestamp("used_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Recent sign-in tries, for the limit on wrong passwords (src/lib/sign-in-limit.ts). Rows are
+// deleted once they are too old to count.
+export const signInTries = pgTable("sign_in_tries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull(),
+  address: text("address").notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("sign_in_tries_at_idx").on(t.at)]);
 
 export const artists = pgTable("artists", {
   id: uuid("id").primaryKey().defaultRandom(),

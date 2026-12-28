@@ -1,7 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db, schema } from "@/db";
@@ -9,6 +9,7 @@ import { sendMail } from "@/lib/mail";
 import { safeNext } from "@/lib/next-path";
 import { RESET_HOURS, findReset, hashToken, newResetToken } from "@/lib/password-reset";
 import { createSession, deleteSession } from "@/lib/session";
+import { TOO_MANY_TRIES, clearTries, startTry } from "@/lib/sign-in-limit";
 import { siteUrl } from "@/lib/site";
 import { newUsername } from "@/lib/usernames";
 
@@ -42,11 +43,14 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
 export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   const password = String(form.get("password") ?? "");
+  const attempt = await startTry(email);
+  if (!attempt) return { error: TOO_MANY_TRIES, fields: { email } };
   const [user] = await db.select().from(schema.users).where(eq(schema.users.email, email)).limit(1);
   // One message for both cases, so the form does not reveal which emails have accounts.
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     return { error: "That email and password don't match.", fields: { email } };
   }
+  await attempt.clear();
   await createSession(user.id);
   redirect(safeNext(form.get("next")));
 }
@@ -86,11 +90,13 @@ export async function resetPassword(_: ResetState, form: FormData): Promise<Rese
   const reset = await findReset(token);
   if (!reset) return { error: "This link has expired or was already used. Ask for a new one." };
   await db.transaction(async (tx) => {
-    await tx.update(schema.users).set({ passwordHash: await bcrypt.hash(password, 10) }).where(eq(schema.users.id, reset.userId));
+    // A new password signs out every device that was signed in with the old one.
+    await tx.update(schema.users).set({ passwordHash: await bcrypt.hash(password, 10), sessionVersion: sql`${schema.users.sessionVersion} + 1` }).where(eq(schema.users.id, reset.userId));
     // Every outstanding link for this account stops working once one is used.
     await tx.update(schema.passwordResets).set({ usedAt: new Date() })
       .where(and(eq(schema.passwordResets.userId, reset.userId), isNull(schema.passwordResets.usedAt)));
   });
+  await clearTries(reset.email);
   await createSession(reset.userId);
   redirect("/profile?reset=1");
 }
