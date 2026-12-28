@@ -73,8 +73,8 @@ month) makes someone a VIP. Only VIPs can buy fine art (prints and founders' art
 taps Buy is sent to sign in, and a member to Membership, and both come back to the piece.
 Merch, shoes and food are open to everyone. Auction lots: Buy Now before the event is a VIP
 early deal; at the live auction anyone signed in can bid, except on art lots (`lots.is_art`),
-which stay VIP-only. The 700 Club is $77 a month, with 700 seats. Mission Sponsor ($100 a month,
-formerly City Builder) is in the 700 Club and is the Super Optimistic VIP tier, with 100 seats.
+which stay VIP-only. The 700 Club is $77 a month, with 700 seats. Super Optimistic VIP ($100 a month,
+formerly Mission Sponsor) is in the 700 Club, with 100 seats.
 
 Artists, auction sellers (the artist, or the sponsor who donated the lot) and food vendors can be
 linked to their own accounts in the admin panel; a linked account sees its sales on Profile. The

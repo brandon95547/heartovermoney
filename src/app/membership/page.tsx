@@ -1,6 +1,6 @@
 // Monthly membership (business plan: "Initial Revenue Strategy", "Collector Club"). Any tier,
 // from $10 a month, makes you a VIP, who can buy art and bid on it. The 700 Club is $77 a month,
-// with 700 seats; Mission Sponsor, the Super Optimistic tier, has 100 of them.
+// with 700 seats; Super Optimistic VIP has 100 of them.
 // Test mode: choosing a tier records it without charging.
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -9,7 +9,7 @@ import { cancelTier, chooseTier } from "@/app/actions/account";
 import { PageHeader, SectionLabel, Skeleton, buttonClass } from "@/components/ui";
 import { getUser } from "@/lib/dal";
 import { money } from "@/lib/format";
-import { CLUB_SEATS, TIERS } from "@/lib/membership";
+import { CLUB_SEATS, TIERS, tierById } from "@/lib/membership";
 import { safeNext } from "@/lib/next-path";
 import { clubSeatsTaken, tierSeatsTaken } from "@/lib/queries";
 
@@ -33,7 +33,6 @@ export default function MembershipPage(props: PageProps<"/membership">) {
               <li key={b} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0" /> {b}</li>
             ))}
           </ul>
-          <p className="mt-4 text-xs text-muted">Super Optimistic VIP: a Mission Sponsor, one of 100.</p>
         </section>
       </div>
     </main>
@@ -46,7 +45,7 @@ async function Tiers({ searchParams }: { searchParams: PageProps<"/membership">[
   const next = typeof sp.next === "string" ? safeNext(sp.next, "") : "";
   return (
     <div className="space-y-3">
-      {sp.full && <p role="alert" className="rounded-md bg-[#fdecea] p-3 text-sm">{sp.full === "mission_sponsor" ? "All 100 Mission Sponsor seats are taken." : `All ${CLUB_SEATS} seats in the 700 Club are taken.`}</p>}
+      {sp.full && <p role="alert" className="rounded-md bg-[#fdecea] p-3 text-sm">{sp.full === "mission_sponsor" ? `All 100 ${tierById("mission_sponsor")!.name} seats are taken.` : `All ${CLUB_SEATS} seats in the 700 Club are taken.`}</p>}
       {next && !user?.isVip && <p className="rounded-md bg-vip/10 p-3 text-sm text-vip">Choose a membership and you&apos;ll go straight back to finish your purchase.</p>}
       {TIERS.map((t) => {
         const current = user?.membershipTier === t.id;
@@ -57,7 +56,7 @@ async function Tiers({ searchParams }: { searchParams: PageProps<"/membership">[
             {next && <input type="hidden" name="next" value={next} />}
             <div>
               <p className="font-bold">{t.name}</p>
-              <p className="text-sm">{money(t.cents, { cents: true })} / month{t.club && t.id !== "seven_hundred_club" ? " · 700 Club" : ""}{t.seats ? " · Super Optimistic VIP" : ""}</p>
+              <p className="text-sm">{money(t.cents, { cents: true })} / month{t.club && t.id !== "seven_hundred_club" ? " · 700 Club" : ""}</p>
               {t.seats && <p className="text-xs opacity-80">{Math.max(0, t.seats - sponsors)} of {t.seats} seats left</p>}
               {t.id === "seven_hundred_club" && <p className="text-xs opacity-80">or $924 a year · {seatsLeft} of {CLUB_SEATS} seats left</p>}
             </div>

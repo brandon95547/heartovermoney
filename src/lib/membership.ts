@@ -1,12 +1,12 @@
 // Monthly membership tiers, from the business plan ("Initial Revenue Strategy"), as Jesse set
 // them on 2026-11-24: any membership makes someone a VIP, from $10 a month, and a VIP can bid on
 // art. The 700 Club is $77 a month ($924 a year) with 700 seats; the tier above it includes it.
-// Mission Sponsor (it was City Builder) is the Super Optimistic tier: 100 of the 700 seats.
+// Super Optimistic VIP has 100 of the 700 seats. Its id is its old name, kept for stored data.
 export const TIERS = [
   { id: "supporter", name: "Supporter", cents: 1000, club: false, seats: null },
   { id: "mission_partner", name: "Mission Partner", cents: 5000, club: false, seats: null },
   { id: "seven_hundred_club", name: "700 Club", cents: 7700, club: true, seats: null },
-  { id: "mission_sponsor", name: "Mission Sponsor", cents: 10000, club: true, seats: 100 },
+  { id: "mission_sponsor", name: "Super Optimistic VIP", cents: 10000, club: true, seats: 100 },
 ] as const;
 
 export type TierId = (typeof TIERS)[number]["id"];

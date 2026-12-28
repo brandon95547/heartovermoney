@@ -11,7 +11,7 @@ import { requireAdmin } from "@/lib/admin";
 import { isUuid } from "@/lib/admin-forms";
 import { getMember } from "@/lib/admin-queries";
 import { money } from "@/lib/format";
-import { TIERS, isSuperOptimistic, isVipMember } from "@/lib/membership";
+import { TIERS, isVipMember } from "@/lib/membership";
 
 export const metadata: Metadata = { title: "Member" };
 
@@ -39,7 +39,6 @@ async function Member({ params }: { params: PageProps<"/admin/members/[id]">["pa
         <p className="flex flex-wrap gap-1 pt-1">
           <Pill tone={u.role === "admin" ? "ink" : "neutral"}>{u.role}</Pill>
           {isVipMember(u.role, u.membershipTier) && <Pill tone="vip">VIP</Pill>}
-          {isSuperOptimistic(u.membershipTier) && <Pill tone="go">Super Optimistic</Pill>}
         </p>
         <p className="text-xs text-muted">Joined {u.createdAt.toLocaleDateString("en-US", { timeZone: "America/New_York" })}{u.membershipSince ? ` · member since ${u.membershipSince.toLocaleDateString("en-US", { timeZone: "America/New_York" })}` : ""}</p>
       </div>

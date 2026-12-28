@@ -1,4 +1,4 @@
-// Seats: the 700 Club has 700 (its tier and the one above it share them), and Mission Sponsor
+// Seats: the 700 Club has 700 (its tier and the one above it share them), and Super Optimistic VIP
 // has 100 of its own. A member moving within the club keeps their seat. Server-only.
 import "server-only";
 import { eq, inArray, sql } from "drizzle-orm";
