@@ -270,7 +270,9 @@ export async function getAdminLot(id: string) {
   if (!lot) return null;
   const bids = await db.select({ id: s.bids.id, amountCents: s.bids.amountCents, createdAt: s.bids.createdAt, username: s.users.username })
     .from(s.bids).innerJoin(s.users, eq(s.users.id, s.bids.userId)).where(eq(s.bids.lotId, id)).orderBy(desc(s.bids.amountCents), asc(s.bids.createdAt));
-  return { ...lot, bids };
+  // An order keeps its lot on record, a refunded one too.
+  const orders = await db.$count(s.orderItems, eq(s.orderItems.lotId, id));
+  return { ...lot, bids, orders };
 }
 
 export async function listAdminFilms() {

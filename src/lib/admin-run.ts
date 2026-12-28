@@ -11,7 +11,9 @@ export async function attempt(run: () => Promise<AdminState>): Promise<AdminStat
     return await run();
   } catch (err) {
     if (err instanceof AdminError) return { error: err.message };
-    if ((err as { cause?: { code?: string } }).cause?.code === "23505") return { error: "That address (slug) or code is already used. Choose another." };
+    const code = (err as { cause?: { code?: string } }).cause?.code;
+    if (code === "23503") return { error: "Something else on record still uses this, so it can't be deleted." };
+    if (code === "23505") return { error: "That address (slug) or code is already used. Choose another." };
     throw err;
   }
 }

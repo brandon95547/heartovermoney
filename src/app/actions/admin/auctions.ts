@@ -114,10 +114,11 @@ export async function deleteLot(_: AdminState, form: FormData): Promise<AdminSta
     const admin = await adminActor();
     const id = form.get("id");
     if (!isUuid(id)) throw new AdminError("That lot no longer exists.");
-    const [lot] = await db.select({ title: s.lots.title, status: s.lots.status, bids: sql<number>`(select count(*)::int from ${s.bids} where ${s.bids.lotId} = ${s.lots.id})` })
+    const [lot] = await db.select({ title: s.lots.title, status: s.lots.status })
       .from(s.lots).where(eq(s.lots.id, id)).limit(1);
     if (!lot) throw new AdminError("That lot no longer exists.");
-    if (lot.status === "sold" || lot.bids) throw new AdminError("This lot has bids or a sale, so it stays on record. Close it instead.");
+    if (lot.status === "sold" || await db.$count(s.bids, eq(s.bids.lotId, id))) throw new AdminError("This lot has bids or a sale, so it stays on record. Close it instead.");
+    if (await db.$count(s.orderItems, eq(s.orderItems.lotId, id))) throw new AdminError("This lot was sold and refunded, so it stays on record with its order. Close it with no sale instead.");
     await db.delete(s.lots).where(eq(s.lots.id, id));
     await audit(admin.id, "deleted the lot", lot.title);
     refreshSite();

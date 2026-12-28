@@ -31,7 +31,7 @@ async function Lot({ params }: { params: PageProps<"/admin/auctions/[id]">["para
   await requireAdmin(`/admin/auctions/${id}`);
   const found = isUuid(id) ? await getAdminLot(id) : null;
   if (!found) notFound();
-  const { lot, bids, buyer } = found;
+  const { lot, bids, buyer, orders } = found;
   const hidden = isHidden(lot);
   return (
     <div className="space-y-10">
@@ -72,7 +72,12 @@ async function Lot({ params }: { params: PageProps<"/admin/auctions/[id]">["para
         </Section>
       )}
       {lot.status !== "sold" && <LotForm lot={lot} seller={found.seller} events={await listEventsBrief()} />}
-      {lot.status !== "sold" && bids.length === 0 && (
+      {lot.status !== "sold" && bids.length === 0 && orders > 0 && (
+        <Section title="Delete">
+          <p className="text-sm text-muted">This lot was sold and refunded, so it stays on record with its order and can&apos;t be deleted.{lot.status === "open" && " Close it with no sale to end it."}</p>
+        </Section>
+      )}
+      {lot.status !== "sold" && bids.length === 0 && orders === 0 && (
         <Section title="Delete">
           <AdminForm action={deleteLot} submit="Delete this lot" variant="danger" confirmText={`Delete “${lot.title}”?`}>
             <input type="hidden" name="id" value={lot.id} />
