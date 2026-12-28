@@ -10,7 +10,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { Gallery } from "@/components/gallery";
 import { LotActions } from "@/components/shop-forms";
 import { PageHeader, ProgressBar, Skeleton } from "@/components/ui";
-import { PHASE_TITLE, bidStanding, canBidOn, lotPhase, minimumBid, refreshSeconds } from "@/lib/auctions";
+import { PHASE_TITLE, bidPrice, bidStanding, canBidOn, lotPhase, minimumBid, refreshSeconds } from "@/lib/auctions";
 import { getUser } from "@/lib/dal";
 import { dayAndTime, eventDate, money, timeLeft } from "@/lib/format";
 import { withNext } from "@/lib/next-path";
@@ -48,14 +48,10 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
   const live = phase === "live";
   const before = phase === "early" || phase === "preview";
   const vip = !!user?.isVip;
-  const current = lot.topBidCents ?? lot.startingBidCents;
   const minBid = minimumBid(lot, lot.topBidCents);
   const sold = lot.status === "sold";
   const closed = phase === "closed";
-  // What the figure on the right is.
-  const price = sold ? { label: "Sold for", cents: lot.soldCents ?? current }
-    : closed ? { label: lot.topBidCents ? "Highest Bid" : "Started at", cents: current }
-    : { label: lot.topBidCents ? "Current Bid" : "Starting Bid", cents: current };
+  const price = bidPrice(lot, phase);
   const here = `/auctions/${lot.id}`;
   const standing = phase === "live" ? bidStanding(myBids?.get(lot.id), lot.topBidCents) : null;
   // What a visitor who can't act yet needs to do, and where that link goes.
@@ -99,7 +95,7 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
           </div>
         </div>
         <p role="status" className="empty:hidden">
-          {standing === "outbid" && <span className="block rounded-md bg-[#fdecea] p-3 text-sm font-semibold text-alert">You&apos;ve been outbid. The current bid is {money(current, { cents: true })}.</span>}
+          {standing === "outbid" && <span className="block rounded-md bg-[#fdecea] p-3 text-sm font-semibold text-alert">You&apos;ve been outbid. The current bid is {money(price.cents, { cents: true })}.</span>}
           {standing === "leading" && <span className="block rounded-md bg-go/10 p-3 text-sm font-semibold text-go">You&apos;re the highest bidder.</span>}
         </p>
         {closed ? (

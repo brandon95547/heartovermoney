@@ -58,7 +58,7 @@ const lotCard = {
   id: s.lots.id, title: s.lots.title, maker: s.lots.maker, images: s.lots.images, status: s.lots.status,
   quantityLabel: s.lots.quantityLabel, retailValueCents: s.lots.retailValueCents, buyNowCents: s.lots.buyNowCents,
   startingBidCents: s.lots.startingBidCents, auctionStartsAt: s.lots.auctionStartsAt, auctionEndsAt: s.lots.auctionEndsAt,
-  vipUntil: s.lots.vipUntil, isArt: s.lots.isArt, topBidCents: topBid, bidCount,
+  vipUntil: s.lots.vipUntil, isArt: s.lots.isArt, soldCents: s.lots.soldCents, topBidCents: topBid, bidCount,
 };
 
 // A lot is on the site from its listing time (at once when it has none).
@@ -87,7 +87,7 @@ export const getLot = cache(async (id: string) => {
   const [row] = await db.select({
     ...lotCard, description: s.lots.description, eventId: s.events.id, eventSlug: s.events.slug,
     eventTitle: s.events.title, eventStartsAt: s.events.startsAt, hostName: s.events.hostName,
-    cityName: s.cities.name, cityState: s.cities.state, soldCents: s.lots.soldCents,
+    cityName: s.cities.name, cityState: s.cities.state,
   }).from(s.lots)
     .innerJoin(s.events, eq(s.events.id, s.lots.eventId))
     .innerJoin(s.cities, eq(s.cities.id, s.events.cityId))

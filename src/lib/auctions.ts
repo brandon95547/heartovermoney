@@ -41,6 +41,24 @@ export function minimumBid(lot: { startingBidCents: number }, topBidCents: numbe
 // Who may bid once the live auction opens: VIPs on art lots, anyone signed in on the rest.
 export const canBidOn = (lot: { isArt: boolean }, isVip: boolean) => isVip || !lot.isArt;
 
+type Priced = {
+  status: string; buyNowCents: number | null; startingBidCents: number; topBidCents: number | null; soldCents: number | null;
+};
+
+// Where the bidding stands on a lot, or what it sold for, and what to call that figure.
+export function bidPrice(lot: Priced, phase: LotPhase): { label: string; cents: number } {
+  const cents = lot.topBidCents ?? lot.startingBidCents;
+  if (lot.status === "sold") return { label: "Sold for", cents: lot.soldCents ?? cents };
+  if (phase === "closed") return { label: lot.topBidCents ? "Highest bid" : "Started at", cents };
+  return { label: lot.topBidCents ? "Current bid" : "Starting bid", cents };
+}
+
+// The one price a lot shows on a card or in a list: Buy Now while VIPs can still take it early,
+// and where the bidding stands after that.
+export function lotPrice(lot: Priced, phase: LotPhase): { label: string; cents: number } {
+  return phase === "early" && lot.buyNowCents ? { label: "Buy Now", cents: lot.buyNowCents } : bidPrice(lot, phase);
+}
+
 // How a bidder stands on a lot: nothing when they haven't bid on it.
 export function bidStanding(myTopCents: number | undefined, topBidCents: number | null): "leading" | "outbid" | null {
   if (myTopCents === undefined || topBidCents === null) return null;

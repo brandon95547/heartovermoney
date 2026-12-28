@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { ArtImage } from "@/components/art-image";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Empty, PageHeader, SectionLabel, Skeleton } from "@/components/ui";
-import { bidStanding, lotPhase, PHASE_LABEL, refreshSeconds, type LotPhase } from "@/lib/auctions";
+import { bidStanding, lotPhase, lotPrice, PHASE_LABEL, refreshSeconds, type LotPhase } from "@/lib/auctions";
 import { getUser } from "@/lib/dal";
 import { dayAndTime, money, timeLeft } from "@/lib/format";
 import { listLots, myTopBids } from "@/lib/queries";
@@ -44,8 +44,7 @@ async function Lots() {
           <ul className="divide-y divide-line">
             {lots.map((l) => {
               const sold = l.status === "sold";
-              const price = phase === "early" && l.buyNowCents ? `Buy Now ${money(l.buyNowCents)}`
-                : `${l.topBidCents ? "Current bid" : "Starting bid"} ${money(l.topBidCents ?? l.startingBidCents)}`;
+              const price = lotPrice(l, phase);
               const when = phase === "live" ? `${timeLeft(l.auctionEndsAt, now)} left`
                 : phase === "closed" ? (sold ? "Sold" : "Closed")
                 : `Bidding opens ${dayAndTime(l.auctionStartsAt, now)}`;
@@ -59,7 +58,7 @@ async function Lots() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{l.title}</span>
                       <span className="block truncate text-xs text-muted">{l.maker} · {l.eventTitle}, {l.cityName}</span>
-                      <span className="mt-1 block text-sm">{price}</span>
+                      <span className="mt-1 block text-sm"><span className="text-xs text-muted">{price.label}</span> <b className="font-semibold">{money(price.cents)}</b></span>
                       <span className="mt-1 flex flex-wrap gap-2 text-[11px]">
                         <span className={phase === "live" ? "font-semibold text-alert" : "text-muted"}>{when}</span>
                         <span className="rounded bg-fog px-1.5 font-semibold">{l.isArt ? "Art · VIP" : "Open to all"}</span>

@@ -1,6 +1,7 @@
 // Cards for the carousels and grids: an artwork, an auction lot, a city.
 import Link from "next/link";
 import { ArtImage } from "@/components/art-image";
+import { lotPhase, lotPrice } from "@/lib/auctions";
 import { money, timeLeft } from "@/lib/format";
 
 type Artwork = {
@@ -26,11 +27,12 @@ export function ArtworkCard({ a, wide = false }: { a: Artwork; wide?: boolean })
 
 type Lot = {
   id: string; title: string; maker: string; images: string[]; buyNowCents: number | null;
-  startingBidCents: number; topBidCents: number | null; auctionEndsAt: Date; status: string;
+  startingBidCents: number; topBidCents: number | null; soldCents: number | null;
+  auctionStartsAt: Date; auctionEndsAt: Date; status: string;
 };
 
 export function LotCard({ l, now }: { l: Lot; now: Date }) {
-  const current = l.topBidCents ?? l.startingBidCents;
+  const price = lotPrice(l, lotPhase(l, now));
   return (
     <Link href={`/auctions/${l.id}`} className="group block w-40 shrink-0 snap-start">
       <div className="relative aspect-square overflow-hidden rounded-sm bg-mist">
@@ -41,7 +43,7 @@ export function LotCard({ l, now }: { l: Lot; now: Date }) {
       </div>
       <p className="mt-2 truncate text-sm">{l.maker}</p>
       <p className="truncate text-xs text-muted">{l.title}</p>
-      <p className="text-sm font-semibold">{money(current)}</p>
+      <p className="text-sm"><span className="text-xs text-muted">{price.label}</span> <b className="font-semibold">{money(price.cents)}</b></p>
     </Link>
   );
 }
