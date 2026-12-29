@@ -53,6 +53,9 @@ export function bidPrice(lot: Priced, phase: LotPhase): { label: string; cents: 
   return { label: lot.topBidCents ? "Current bid" : "Starting bid", cents };
 }
 
+// What a lot that is over is called, on a card or in a list.
+export const closedLabel = (lot: { status: string }) => (lot.status === "sold" ? "Sold" : "Closed");
+
 // The one price a lot shows on a card or in a list: Buy Now while VIPs can still take it early,
 // and where the bidding stands after that.
 export function lotPrice(lot: Priced, phase: LotPhase): { label: string; cents: number } {

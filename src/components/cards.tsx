@@ -1,7 +1,7 @@
 // Cards for the carousels and grids: an artwork, an auction lot, a city.
 import Link from "next/link";
 import { ArtImage } from "@/components/art-image";
-import { lotPhase, lotPrice } from "@/lib/auctions";
+import { closedLabel, lotPhase, lotPrice } from "@/lib/auctions";
 import { money, timeLeft } from "@/lib/format";
 
 type Artwork = {
@@ -32,13 +32,14 @@ type Lot = {
 };
 
 export function LotCard({ l, now }: { l: Lot; now: Date }) {
-  const price = lotPrice(l, lotPhase(l, now));
+  const phase = lotPhase(l, now);
+  const price = lotPrice(l, phase);
   return (
     <Link href={`/auctions/${l.id}`} className="group block w-40 shrink-0 snap-start">
       <div className="relative aspect-square overflow-hidden rounded-sm bg-mist">
         <ArtImage src={l.images[0]} alt={l.title} sizes="160px" className="transition-transform group-hover:scale-105" />
         <span className="absolute bottom-2 left-2 rounded bg-paper/90 px-2 py-0.5 text-[10px] font-semibold text-alert">
-          {l.status === "open" ? `${timeLeft(l.auctionEndsAt, now)} left` : "Sold"}
+          {phase === "closed" ? closedLabel(l) : `${timeLeft(l.auctionEndsAt, now)} left`}
         </span>
       </div>
       <p className="mt-2 truncate text-sm">{l.maker}</p>

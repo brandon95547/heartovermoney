@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { ArtImage } from "@/components/art-image";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Empty, PageHeader, SectionLabel, Skeleton } from "@/components/ui";
-import { bidStanding, lotPhase, lotPrice, PHASE_LABEL, refreshSeconds, type LotPhase } from "@/lib/auctions";
+import { bidStanding, closedLabel, lotPhase, lotPrice, PHASE_LABEL, refreshSeconds, type LotPhase } from "@/lib/auctions";
 import { getUser } from "@/lib/dal";
 import { dayAndTime, money, timeLeft } from "@/lib/format";
 import { listLots, myTopBids } from "@/lib/queries";
@@ -43,10 +43,9 @@ async function Lots() {
           <SectionLabel className="mb-3">{PHASE_LABEL[phase]}</SectionLabel>
           <ul className="divide-y divide-line">
             {lots.map((l) => {
-              const sold = l.status === "sold";
               const price = lotPrice(l, phase);
               const when = phase === "live" ? `${timeLeft(l.auctionEndsAt, now)} left`
-                : phase === "closed" ? (sold ? "Sold" : "Closed")
+                : phase === "closed" ? closedLabel(l)
                 : `Bidding opens ${dayAndTime(l.auctionStartsAt, now)}`;
               const standing = phase === "live" ? bidStanding(myBids?.get(l.id), l.topBidCents) : null;
               return (
