@@ -88,7 +88,7 @@ export function ShareButton({ path, title, inHeader = false }: { path: string; t
     setCopied(true);
   };
   return (
-    <button type="button" onClick={share} aria-label="Share" className={`relative ${inHeader ? "flex h-full items-center" : "drop-shadow"}`}>
+    <button type="button" onClick={share} aria-label="Share" className={`relative ${inHeader ? "flex size-12 items-center justify-center" : "drop-shadow"}`}>
       {inHeader ? <Share className="size-5" strokeWidth={1.5} /> : <Forward className="size-7" strokeWidth={1.5} />}
       {copied && (
         <span role="status" className={`absolute top-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-white px-3 py-1 text-xs font-bold text-ink shadow ${inHeader ? "right-full mr-2" : "left-full ml-2"}`}>
