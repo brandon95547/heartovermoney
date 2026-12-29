@@ -147,6 +147,13 @@ To release the latest `master`:
 ssh root@phansora.com 'cd /var/www/heartovermoney && git pull && docker compose -f docker-compose.prod.yml up -d --build && docker image prune -f'
 ```
 
+Uploaded pictures are saved without their hidden data (where a photo was taken, and the rest).
+To clean pictures stored before that, keeping their addresses (safe to run again):
+
+```bash
+ssh root@phansora.com 'cd /var/www/heartovermoney && docker compose -f docker-compose.prod.yml run --rm app npx tsx --conditions=react-server scripts/clean-uploads.ts'
+```
+
 Migrations run when the app starts. To reset the demo data on staging (this wipes it):
 
 ```bash

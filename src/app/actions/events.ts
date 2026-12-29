@@ -13,6 +13,7 @@ import { getUser } from "@/lib/dal";
 import { checkInQr } from "@/lib/check-in";
 import { parseHashtags } from "@/lib/hashtags";
 import { beginOrder } from "@/lib/payments/begin";
+import { UnreadablePicture } from "@/lib/clean-picture";
 import { uploadProblem } from "@/lib/picture-rules";
 import { postingProblem } from "@/lib/posting-check";
 import { saveUpload } from "@/lib/uploads";
@@ -208,7 +209,13 @@ export async function postPhoto(_: EventActionState, form: FormData): Promise<Ev
   const crude = postingProblem(caption, ...hashtags);
   if (crude) return { error: crude };
 
-  const image = await saveUpload(file);
+  let image: string;
+  try {
+    image = await saveUpload(file);
+  } catch (err) {
+    if (err instanceof UnreadablePicture) return { error: err.message };
+    throw err;
+  }
   await db.insert(s.photos).values({ eventId: event.id, userId: user.id, image, caption, hashtags });
   refreshWalls(slug);
   redirect(`/events/${slug}/photos`);

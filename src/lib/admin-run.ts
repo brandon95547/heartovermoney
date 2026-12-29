@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import type { AdminState } from "@/components/admin-form";
 import { AdminError } from "@/lib/admin";
 import { SquareError } from "@/lib/payments/square";
+import { UnreadablePicture } from "@/lib/clean-picture";
 import { uploadProblem } from "@/lib/picture-rules";
 import { chosenFiles, saveUpload } from "@/lib/uploads";
 
@@ -30,7 +31,12 @@ export async function savePictures(form: FormData, key = "images") {
     const problem = uploadProblem(f);
     if (problem) throw new AdminError(problem);
   }
-  return Promise.all(files.map(saveUpload));
+  try {
+    return await Promise.all(files.map(saveUpload));
+  } catch (err) {
+    if (err instanceof UnreadablePicture) throw new AdminError(err.message);
+    throw err;
+  }
 }
 
 // Admin changes are rare and touch many pages, so the whole site is refreshed.

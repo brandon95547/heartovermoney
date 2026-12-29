@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import crypto from "node:crypto";
 import path from "node:path";
+import { cleanPicture } from "@/lib/clean-picture";
 import { PICTURE_TYPES } from "@/lib/picture-rules";
 
 // Photos people post, and pictures added in the admin panel, are kept on disk outside the
@@ -12,11 +13,14 @@ export const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(process.cwd(), "st
 // it (otherwise it would copy the whole project into the server output).
 export const uploadPath = (name: string) => path.join(/* turbopackIgnore: true */ UPLOAD_DIR, name);
 
-// Saves a checked picture under a new random name and returns its address, /media/<name>.
+// Saves a checked picture under a new random name, without its hidden data (see cleanPicture),
+// and returns its address, /media/<name>. Throws UnreadablePicture for a file that isn't one.
 export async function saveUpload(file: File): Promise<string> {
-  const name = `${crypto.randomUUID()}.${PICTURE_TYPES[file.type]}`;
+  const ext = PICTURE_TYPES[file.type];
+  const name = `${crypto.randomUUID()}.${ext}`;
+  const picture = await cleanPicture(Buffer.from(await file.arrayBuffer()), ext);
   await fs.mkdir(UPLOAD_DIR, { recursive: true });
-  await fs.writeFile(uploadPath(name), Buffer.from(await file.arrayBuffer()));
+  await fs.writeFile(uploadPath(name), picture);
   return `/media/${name}`;
 }
 
