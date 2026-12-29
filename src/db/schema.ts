@@ -443,7 +443,7 @@ export const films = pgTable("films", {
   summary: text("summary").notNull(),
   body: text("body").notNull(),
   poster: text("poster").notNull(),
-  // Empty until the film is published: the page says it premieres soon instead of linking nowhere.
+  // Empty until the film is published: the page says it premieres or is coming soon instead of linking nowhere.
   videoUrl: text("video_url"),
   minutes: integer("minutes"),
   publishedAt: timestamp("published_at", { withTimezone: true }).notNull().defaultNow(),

@@ -64,6 +64,13 @@ export const kindLabel: Record<string, string> = {
   founders_art: "Founders Edition Art",
 };
 
+// What a film without a video says, on its card, its picture and in the admin list. A date
+// that has passed can't promise a premiere.
+export const filmSoonLabel = (publishedAt: Date, now: Date = new Date()) => (publishedAt > now ? "Premieres soon" : "Coming soon");
+
+// Whether a film's date is shown: not once it has passed with no video to watch.
+export const showsFilmDate = (f: { videoUrl: string | null; publishedAt: Date }, now: Date = new Date()) => !!f.videoUrl || f.publishedAt > now;
+
 export const filmKindLabel: Record<string, string> = {
   music_video: "Music video",
   city_film: "City film",

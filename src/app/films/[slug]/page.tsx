@@ -1,6 +1,6 @@
 // A film or story (laid out like screen design pages 19–20): the film, its kind, title and
-// date, what it's about, and the city and collection it belongs to. Until a film is published
-// it says it premieres soon rather than linking nowhere.
+// date, what it's about, and the city and collection it belongs to. Until a film has a video it
+// says it premieres or is coming soon rather than linking nowhere.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,7 +9,7 @@ import { Clock, Play } from "lucide-react";
 import { ArtImage } from "@/components/art-image";
 import { ShareButton } from "@/components/event-client";
 import { PageHeader, Skeleton, buttonClass } from "@/components/ui";
-import { filmKindLabel } from "@/lib/format";
+import { filmKindLabel, filmSoonLabel, showsFilmDate } from "@/lib/format";
 import { getFilm } from "@/lib/queries";
 import { itemShare } from "@/lib/share";
 
@@ -33,7 +33,8 @@ async function Film({ params }: { params: PageProps<"/films/[slug]">["params"] }
   const { slug } = await params;
   const f = await getFilm(slug);
   if (!f) notFound();
-  const date = f.publishedAt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+  const date = showsFilmDate(f) && f.publishedAt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+  const facts = [date, f.minutes && `${f.minutes} min`].filter(Boolean).join(" · ");
   return (
     <>
       <PageHeader title="" back="/films" right={<ShareButton path={`/films/${f.slug}`} title={f.title} inHeader />} />
@@ -45,13 +46,13 @@ async function Film({ params }: { params: PageProps<"/films/[slug]">["params"] }
               <span className="flex size-20 items-center justify-center rounded-full border-4 border-white"><Play className="ml-1 size-9 fill-white text-white" /></span>
             </a>
           ) : (
-            <span className="absolute inset-0 flex items-center justify-center bg-black/30 text-sm font-bold uppercase tracking-widest text-white">Premieres soon</span>
+            <span className="absolute inset-0 flex items-center justify-center bg-black/30 text-sm font-bold uppercase tracking-widest text-white">{filmSoonLabel(f.publishedAt)}</span>
           )}
         </div>
         <div className="space-y-4 p-5">
           <span className="inline-block rounded border border-vip px-3 py-1 text-xs font-semibold uppercase tracking-widest text-vip">{filmKindLabel[f.kind]}</span>
           <h2 className="text-2xl leading-tight">{f.title}</h2>
-          <p className="flex items-center gap-2 text-sm text-muted"><Clock className="size-4" /> {date}{f.minutes ? ` · ${f.minutes} min` : ""}</p>
+          {facts && <p className="flex items-center gap-2 text-sm text-muted"><Clock className="size-4" /> {facts}</p>}
           <p className="font-bold leading-snug">{f.summary}</p>
           <p className="leading-relaxed">{f.body}</p>
           {f.citySlug && (

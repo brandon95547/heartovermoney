@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { ScreenData } from "@/lib/app-api/screens";
-import { filmKindLabel } from "@/lib/format";
+import { filmKindLabel, filmSoonLabel } from "@/lib/format";
 import { useScreen } from "~/lib/use-screen";
 import { color, radius, size } from "~/theme";
 import { Empty, Pills } from "~/ui/bits";
@@ -35,7 +35,7 @@ function FilmCard({ film: f }: { film: ScreenData<"films">[number] }) {
         <Picture src={f.poster} alt="" width={width - 2 * size.gutter} ratio={16 / 9} style={{ borderRadius: radius.md }} />
         <Row style={styles.length}>
           {!!f.videoUrl && <Play size={12} color={color.paper} fill={color.paper} />}
-          <T size={12} tone="paper">{!f.videoUrl ? "Premieres soon" : f.minutes ? `${f.minutes} min` : "Watch"}</T>
+          <T size={12} tone="paper">{!f.videoUrl ? filmSoonLabel(f.publishedAt) : f.minutes ? `${f.minutes} min` : "Watch"}</T>
         </Row>
       </View>
       <FilmKind kind={f.kind} size={10} />

@@ -297,7 +297,7 @@ async function main() {
     { userId: u.DizzyDolly.id, otherId: u.sarah_parish.id, eventId: event.id },
   ]);
 
-  // Films and stories. Without a video URL a film's page says it premieres soon.
+  // Films and stories. Without a video URL a film's page says it premieres or is coming soon.
   const films = await db.insert(s.films).values([
     { slug: "charlotte-live", title: "Charlotte (Live)", kind: "music_video" as const, cityId: c.charlotte.id, minutes: 4,
       summary: "The song recorded with Charlotte's musicians on the last night of the trip.",

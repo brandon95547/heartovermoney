@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { Play } from "lucide-react";
 import { ArtImage } from "@/components/art-image";
 import { Empty, PageHeader, Skeleton } from "@/components/ui";
-import { filmKindLabel } from "@/lib/format";
+import { filmKindLabel, filmSoonLabel } from "@/lib/format";
 import { listFilms } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Films" };
@@ -42,7 +42,7 @@ async function Films({ searchParams }: { searchParams: PageProps<"/films">["sear
                 <span className="relative block aspect-video overflow-hidden rounded-md bg-mist">
                   <ArtImage src={f.poster} alt={f.title} sizes="(max-width: 768px) 100vw, 672px" />
                   <span className="absolute bottom-2 left-2 flex items-center gap-2 rounded bg-black/70 px-2 py-1 text-xs text-white">
-                    {f.videoUrl ? <><Play className="size-3 fill-white" /> {f.minutes ? `${f.minutes} min` : "Watch"}</> : "Premieres soon"}
+                    {f.videoUrl ? <><Play className="size-3 fill-white" /> {f.minutes ? `${f.minutes} min` : "Watch"}</> : filmSoonLabel(f.publishedAt)}
                   </span>
                 </span>
                 <span className="mt-3 inline-block rounded border border-vip px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-vip">{filmKindLabel[f.kind]}</span>

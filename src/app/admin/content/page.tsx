@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui";
 import { requireAdmin } from "@/lib/admin";
 import { listAdminFilms, listAllCities } from "@/lib/admin-queries";
 import { getContent } from "@/lib/content";
-import { filmKindLabel } from "@/lib/format";
+import { filmKindLabel, filmSoonLabel } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Content" };
 
@@ -59,7 +59,7 @@ async function Content() {
                   <span className="block truncate font-semibold">{f.title}</span>
                   <span className="text-xs text-muted">{filmKindLabel[f.kind]}{f.cityName ? ` · ${f.cityName}` : ""}</span>
                 </span>
-                {!f.videoUrl && <Pill>Premieres soon</Pill>}
+                {!f.videoUrl && <Pill>{filmSoonLabel(f.publishedAt)}</Pill>}
               </Link>
             </li>
           ))}
