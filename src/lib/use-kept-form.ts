@@ -3,10 +3,11 @@
 // A form's Server Action, sent so that an error leaves everything typed where it is. React
 // empties a form after its `action` runs, whatever the answer; sending it from `onSubmit` doesn't,
 // and `action` stays for a page whose script hasn't loaded yet. Once the answer has no error, the
-// form goes back to its saved values, as React would have done.
+// form goes back to its saved values, as React would have done, unless the answer says `keep`
+// (there is more to type before it is done).
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 
-export function useKeptForm<S extends { error?: string } | undefined>(
+export function useKeptForm<S extends { error?: string; keep?: boolean } | undefined>(
   action: (state: Awaited<S>, form: FormData) => Promise<S>,
   { confirmText, check }: {
     // Asked first, for a change that can't be undone.
@@ -19,7 +20,7 @@ export function useKeptForm<S extends { error?: string } | undefined>(
   const [problem, setProblem] = useState<string | null>(null);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (state && !state.error) ref.current?.reset();
+    if (state && !state.error && !state.keep) ref.current?.reset();
   }, [state]);
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

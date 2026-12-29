@@ -47,7 +47,9 @@ make them, and copy the four ids it prints into the settings.
 
 ## Email
 
-Password resets and Contact messages send email through any SMTP provider: set `SMTP_URL`
+A guest checking out gets a 6-digit code by email and types it before the order's account is
+opened (`src/lib/email-code.ts`), so a server without mail can't take guest orders from real people.
+Password resets, those codes and Contact messages send email through any SMTP provider: set `SMTP_URL`
 and `MAIL_FROM` (and `CONTACT_EMAIL` for where Contact messages go). Without `SMTP_URL`
 nothing is sent; the email is written to the server log instead, so on a machine without
 mail the reset link is in the log.

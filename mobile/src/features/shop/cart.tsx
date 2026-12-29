@@ -79,14 +79,21 @@ function CheckoutForm({ total, address: saved, guest = false }: { total: number;
   const [how, setHow] = useState<"pickup" | "ship">("pickup");
   const [address, setAddress] = useState(saved);
   const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  // Where the code was emailed; a guest types it before the order goes on.
+  const sentTo = guest ? state?.confirm : undefined;
+  const send = (typed: string) => submit({ fulfillment: how, address: how === "ship" ? address : "", ...(guest && { email, sentTo: sentTo ?? "", code: typed }) });
   return (
     <View style={{ gap: 16 }}>
       {guest && <Field above label="Email for your receipt" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} textContentType="emailAddress" autoComplete="email" />}
       <Choice label="How you’ll receive it" options={[["pickup", "Claim at the event"], ["ship", "Ship to me"]]} value={how} onChange={setHow} />
       {how === "ship" && <Field above label="Shipping address" value={address} onChangeText={setAddress} multiline textContentType="fullStreetAddress" autoComplete="street-address" />}
+      {sentTo && <Field above label="6-digit code from your email" value={code} onChangeText={setCode} keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code" maxLength={7} />}
+      {sentTo && <Button look="outline" disabled={pending} onPress={() => { setCode(""); void send(""); }}>Send a new code</Button>}
       <Notice>{failure ?? state?.error}</Notice>
-      <Button look="black" disabled={pending} onPress={() => submit({ fulfillment: how, address: how === "ship" ? address : "", ...(guest && { email }) })}>
-        {pending ? "One moment…" : `Continue to pay · ${money(total)}`}
+      {state?.ok && !failure && <T size={14} tone="muted">{state.ok}</T>}
+      <Button look="black" disabled={pending} onPress={() => send(code)}>
+        {pending ? "One moment…" : `${sentTo ? "Confirm and pay" : "Continue to pay"} · ${money(total)}`}
       </Button>
     </View>
   );

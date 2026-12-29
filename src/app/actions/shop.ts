@@ -5,6 +5,7 @@
 import bcrypt from "bcryptjs";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -12,6 +13,7 @@ import { db, schema as s } from "@/db";
 import { isHidden, minimumBid } from "@/lib/auctions";
 import { isUuid } from "@/lib/admin-forms";
 import { getUser } from "@/lib/dal";
+import { sendEmailCode, takeEmailCode } from "@/lib/email-code";
 import { money } from "@/lib/format";
 import { readGuestCart, writeGuestCart } from "@/lib/guest-cart";
 import { VIP_FROM, needsVip } from "@/lib/membership";
@@ -20,7 +22,9 @@ import { beginOrder } from "@/lib/payments/begin";
 import { createSession } from "@/lib/session";
 import { newUsername } from "@/lib/usernames";
 
-export type ActionState = { error?: string; ok?: string } | undefined;
+// `confirm` is the email a checkout code went to, which the form then asks for. `keep` leaves
+// what was typed in the form, as an error does.
+export type ActionState = { error?: string; ok?: string; confirm?: string; keep?: boolean } | undefined;
 
 const GUEST_VIP_ONLY = "Art and early drops are for VIP members. Sign in as a VIP to check out.";
 // At the live auction anyone signed in can bid, except on art (the client's "art is VIP only").
@@ -69,34 +73,54 @@ export async function setCartQuantity(form: FormData) {
   revalidatePath("/cart");
 }
 
-// A guest checking out gives only an email. The order is kept under an account for that email
+// A guest checking out gives an email, then the code emailed to it, so nobody can open an
+// account under someone else's address. The order is kept under an account for that email
 // (no password; "Forgot details?" sets one), so their order page, certificates and vault work
 // as anyone's. An email that already has an account has to sign in instead.
-async function guestBuyer(form: FormData, shipAddress: string | null): Promise<Buyer | { error: string }> {
+async function guestBuyer(form: FormData, shipAddress: string | null): Promise<Buyer | NonNullable<ActionState>> {
   const email = String(form.get("email") ?? "").trim().toLowerCase();
   if (!z.email().safeParse(email).success) return { error: "Enter your email for the receipt." };
+  const taken = { error: "There's already an account with this email. Sign in to check out." };
   const [existing] = await db.select({ id: s.users.id }).from(s.users).where(eq(s.users.email, email)).limit(1);
-  if (existing) return { error: "There's already an account with this email. Sign in to check out." };
+  if (existing) return taken;
   const lines = await readGuestCart();
   const pieces = lines.length ? await db.select({ kind: s.artworks.kind, releasesAt: s.artworks.releasesAt }).from(s.artworks)
     .where(inArray(s.artworks.id, lines.map((l) => l.artworkId))) : [];
   if (!pieces.length) return { error: "Your cart is empty." };
   if (pieces.some((p) => needsVip(p.kind) || (p.releasesAt && p.releasesAt > new Date()))) return { error: GUEST_VIP_ONLY };
+
+  // A code typed for one email is no use once the email has been changed: send a new one.
+  const code = form.get("sentTo") === email ? String(form.get("code") ?? "").replace(/\s/g, "") : "";
+  if (!code) return askForCode(email);
+  if (!(await takeEmailCode(email, code))) {
+    return { error: "That code isn't right or has expired. Check the newest email, or send a new code.", confirm: email };
+  }
+
   const username = await newUsername(email);
   const [created] = await db.insert(s.users).values({
     email, username, displayName: username, shipAddress,
     passwordHash: await bcrypt.hash(randomBytes(32).toString("hex"), 10),
-  }).returning({ id: s.users.id });
+  }).onConflictDoNothing({ target: s.users.email }).returning({ id: s.users.id });
+  if (!created) return taken;
   await createSession(created.id); // which also moves the cart into the new account
   return { id: created.id, email, isVip: false };
+}
+
+async function askForCode(email: string): Promise<NonNullable<ActionState>> {
+  // nginx sets X-Real-IP itself, so a visitor can't choose it.
+  const sent = await sendEmailCode(email, (await headers()).get("x-real-ip") ?? "local");
+  if (sent === "failed") return { error: "We couldn't send your code. Please try again in a moment." };
+  if (sent === "too many") return { error: "Too many codes have been sent. Use the newest one, or try again in an hour.", confirm: email };
+  const ok = sent === "sent" ? `We emailed a 6-digit code to ${email}.` : `We just sent a code to ${email}. Give it a minute to arrive.`;
+  return { ok, confirm: email, keep: true };
 }
 
 export async function checkout(_: ActionState, form: FormData): Promise<ActionState> {
   const fulfillment = form.get("fulfillment") === "ship" ? "ship" : "pickup";
   const shipAddress = String(form.get("address") ?? "").trim();
-  if (fulfillment === "ship" && shipAddress.length < 10) return { error: "Enter the full shipping address." };
+  if (fulfillment === "ship" && shipAddress.length < 10) return { error: "Enter the full shipping address.", confirm: String(form.get("sentTo") ?? "") || undefined };
   const buyer = (await getUser()) ?? (await guestBuyer(form, fulfillment === "ship" ? shipAddress : null));
-  if ("error" in buyer) return buyer;
+  if (!("id" in buyer)) return buyer;
 
   const wanted = await db.select({ artworkId: s.cartItems.artworkId, quantity: s.cartItems.quantity }).from(s.cartItems).where(eq(s.cartItems.userId, buyer.id));
   if (!wanted.length) return { error: "Your cart is empty." };

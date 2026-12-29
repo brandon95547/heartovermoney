@@ -133,3 +133,19 @@ test("search: filters work without words, and % is plain text", async () => {
   assert.ok(available.artworks.length);
   for (const query of ["q=", "q=%25"]) assert.deepEqual(await find(query), { artworks: [], lots: [], cities: [], artists: [] }, query);
 });
+
+test("a guest gets no account or sign-in until the emailed code is typed", async () => {
+  const email = `guest-${Date.now()}@example.test`;
+  // Some pieces are for VIPs, whom checkout says so before it asks for a code.
+  let cart: string | undefined;
+  let asked: Any;
+  for (const w of (await get("home")).data.works.filter((w: Any) => w.left !== 0)) {
+    cart = (await act("addToCart", { form: { slug: w.slug } })).cart;
+    asked = await act("checkout", { form: { email, fulfillment: "pickup" } }, { cart });
+    if (asked.result?.confirm) break;
+  }
+  assert.equal(asked?.result?.confirm, email, JSON.stringify(asked));
+  assert.ok(!asked.token && !asked.goto);
+  const guessed = await act("checkout", { form: { email, fulfillment: "pickup", sentTo: email, code: "x" } }, { cart });
+  assert.ok(guessed.result?.error && !guessed.token && !guessed.goto, JSON.stringify(guessed));
+});

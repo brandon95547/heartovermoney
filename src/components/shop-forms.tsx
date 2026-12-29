@@ -70,10 +70,19 @@ export function LotActions({ lotId, canBuyNow, canBid, minBidDollars, buyNowLabe
   );
 }
 
-// `guest`: not signed in, so the form asks for an email for the receipt (checkout as a guest).
+// `guest`: not signed in, so the form asks for an email for the receipt (checkout as a guest),
+// then for the code emailed to it.
 export function CheckoutForm({ totalLabel, defaultAddress, guest = false }: { totalLabel: string; defaultAddress: string; guest?: boolean }) {
   const { state, pending, form } = useKeptForm(checkout);
   const [ship, setShip] = useState(false);
+  const sentTo = guest ? state?.confirm : undefined;
+  const code = useRef<HTMLInputElement>(null);
+  // An empty box asks the server for a new code.
+  const sendAgain = () => {
+    if (!code.current) return;
+    code.current.value = "";
+    code.current.form?.requestSubmit();
+  };
   return (
     <form {...form} className="space-y-4">
       {guest && (
@@ -97,9 +106,19 @@ export function CheckoutForm({ totalLabel, defaultAddress, guest = false }: { to
           <textarea name="address" rows={3} required defaultValue={defaultAddress} className="w-full rounded-md bg-fog p-4 text-base outline-none focus:ring-2 focus:ring-ink/20" />
         </label>
       )}
+      {sentTo && (
+        <div>
+          <input type="hidden" name="sentTo" value={sentTo} />
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted">6-digit code from your email</span>
+            <input ref={code} name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} autoFocus className="h-12 w-full rounded-md bg-fog px-4 text-base tracking-widest outline-none focus:ring-2 focus:ring-ink/20" />
+          </label>
+          <button type="button" disabled={pending} onClick={sendAgain} className="mt-1 h-11 text-sm font-semibold underline">Send a new code</button>
+        </div>
+      )}
       <Message state={state} />
       <button disabled={pending} className={buttonClass("black", "w-full")}>
-        {pending ? "One moment…" : `Continue to pay · ${totalLabel}`}
+        {pending ? "One moment…" : `${sentTo ? "Confirm and pay" : "Continue to pay"} · ${totalLabel}`}
       </button>
     </form>
   );

@@ -70,6 +70,18 @@ export const passwordResets = pgTable("password_resets", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Codes emailed to guests at checkout, to show the address is theirs (src/lib/email-code.ts).
+// Rows are deleted once used, or once too old to count towards the hourly limit.
+export const emailCodes = pgTable("email_codes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull(),
+  address: text("address").notNull(),
+  codeHash: text("code_hash").notNull(),
+  tries: integer("tries").notNull().default(0),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("email_codes_email_idx").on(t.email)]);
+
 // Recent sign-in tries, for the limit on wrong passwords (src/lib/sign-in-limit.ts). Rows are
 // deleted once they are too old to count.
 export const signInTries = pgTable("sign_in_tries", {
