@@ -13,4 +13,4 @@ The guest's cart lives in their browser or app. A code is typed where the cart i
 the same on the website and in the app, with no cart to store and no link that a mail scanner
 could open. The limits (five tries, a few codes an hour) make guessing impractical.
 
-Guest checkout now needs working email (`SMTP_URL`).
+Guest checkout now needs working email (`SMTP_URL`, or `SMTP_HOST` and the parts that go with it).
