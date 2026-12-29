@@ -52,7 +52,10 @@ function Paid({ data: { order, items, editions, eventSlug } }: { data: Data }) {
       <View style={styles.lines}>
         {items.map((i, n) => (
           <Row key={n} style={styles.line}>
-            <T style={{ flex: 1 }}>{i.quantity > 1 ? `(${i.quantity}) ` : ""}{i.label}</T>
+            <View style={{ flex: 1 }}>
+              <T>{i.quantity > 1 ? `(${i.quantity}) ` : ""}{i.label}</T>
+              {!!i.vendor && <T size={12} tone="muted">From {i.vendor}</T>}
+            </View>
             <T>{money(i.unitPriceCents * i.quantity, { cents: true })}</T>
           </Row>
         ))}

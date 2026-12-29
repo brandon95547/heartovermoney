@@ -6,7 +6,7 @@ export function whereOrderIs(o: Order): string {
     return `${o.fulfilledAt ? "Shipped" : "Shipping"} to: ${o.shipAddress}${o.trackingNumber ? ` · Tracking ${o.trackingNumber}` : ""}`;
   }
   if (o.fulfilledAt) return "Handed over. Thank you.";
-  if (o.kind === "food") return "Pick it up at the bar.";
+  if (o.kind === "food") return "Pick up from each vendor.";
   if (o.kind === "membership") return "Your monthly membership. It renews until you cancel.";
   return o.kind === "ticket" ? "Show your name at the door." : "Claim it at the door of the event.";
 }

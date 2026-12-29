@@ -6,6 +6,7 @@ import { artwork, event, lot, member, menuItem } from "./fixtures";
 import { db, schema as s } from "@/db";
 import { OrderError, takeBack } from "@/lib/payments/goods";
 import { CARD_DECLINED, PAYMENT_FAILED, payOrder, returnMoney, startOrder, sweepOrders } from "@/lib/payments/orders";
+import { orderLines } from "@/lib/queries";
 
 const orderOf = async (id: string) => (await db.select().from(s.orders).where(eq(s.orders.id, id)))[0];
 const editionsOf = (artworkId: string) => db.select().from(s.editions).where(eq(s.editions.artworkId, artworkId));
@@ -149,6 +150,16 @@ test("food is priced from the event's own menu", async () => {
   assert.equal((await orderOf(id)).totalCents, 1200);
   assert.deepEqual(await payOrder(id, buyer, "ok"), {});
   await assert.rejects(startOrder(buyer, { kind: "food", wanted: [{ menuItemId: taco.id, quantity: 1 }], eventId: elsewhere.id }), OrderError);
+});
+
+test("food names the vendor to get each item from", async () => {
+  const [buyer, e] = [await member(false), await event()];
+  const [truck] = await db.insert(s.vendors).values({ eventId: e.id, name: "Super Taco" }).returning();
+  const [churros] = await db.insert(s.menuItems).values({ eventId: e.id, vendorId: truck.id, name: "Churros", category: "Food", priceCents: 500 }).returning();
+  const water = await menuItem(e.id);
+  const { id } = await startOrder(buyer, { kind: "food", wanted: [{ menuItemId: churros.id, quantity: 1 }, { menuItemId: water.id, quantity: 1 }], eventId: e.id });
+  const vendors = (await orderLines(id)).map((line) => line.vendor).sort();
+  assert.deepEqual(vendors, ["Heart Over Money", "Super Taco"]);
 });
 
 test("an auction win is paid at the winning bid, by someone who isn't a VIP", async () => {

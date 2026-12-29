@@ -5,7 +5,7 @@
 import "server-only";
 import { cache } from "react";
 import { connection } from "next/server";
-import { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gt, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { photosFor } from "@/lib/blocks";
 import { isUuid } from "@/lib/admin-forms";
@@ -309,12 +309,15 @@ export async function listRemovedPhotos() {
     .where(isNotNull(s.photos.removedAt)).orderBy(desc(s.photos.removedAt));
 }
 
+// Who sells a menu item: its vendor, or Heart Over Money itself.
+const vendorName = sql<string>`coalesce(${s.vendors.name}, 'Heart Over Money')`;
+
 // The event's menu, vendor by vendor (Heart Over Money's own first).
 export async function listMenu(eventId: string) {
   await connection();
   return db.select({
     id: s.menuItems.id, name: s.menuItems.name, category: s.menuItems.category, priceCents: s.menuItems.priceCents,
-    vendor: sql<string>`coalesce(${s.vendors.name}, 'Heart Over Money')`,
+    vendor: vendorName,
   }).from(s.menuItems).leftJoin(s.vendors, eq(s.vendors.id, s.menuItems.vendorId)).where(eq(s.menuItems.eventId, eventId))
     .orderBy(sql`${s.vendors.name} nulls first`, asc(s.menuItems.category), asc(s.menuItems.priceCents));
 }
@@ -444,7 +447,16 @@ export async function getOwnOrder(id: string, userId: string) {
   await connection();
   if (!isUuid(id)) return null;
   const [order] = await db.select().from(s.orders).where(and(eq(s.orders.id, id), eq(s.orders.userId, userId))).limit(1);
-  return order ? { order, items: await db.select().from(s.orderItems).where(eq(s.orderItems.orderId, id)) } : null;
+  return order ? { order, items: await orderLines(id) } : null;
+}
+
+// An order's items as its buyer reads them: food also says which vendor to get it from.
+export function orderLines(orderId: string) {
+  return db.select({ ...getTableColumns(s.orderItems), vendor: sql<string | null>`case when ${s.orderItems.menuItemId} is not null then ${vendorName} end` })
+    .from(s.orderItems)
+    .leftJoin(s.menuItems, eq(s.menuItems.id, s.orderItems.menuItemId))
+    .leftJoin(s.vendors, eq(s.vendors.id, s.menuItems.vendorId))
+    .where(eq(s.orderItems.orderId, orderId));
 }
 
 // What a paid order led to: the certificate of each numbered piece, and the event it was for.
