@@ -13,8 +13,9 @@ import { getUser } from "@/lib/dal";
 import { checkInQr } from "@/lib/check-in";
 import { parseHashtags } from "@/lib/hashtags";
 import { beginOrder } from "@/lib/payments/begin";
+import { uploadProblem } from "@/lib/picture-rules";
 import { postingProblem } from "@/lib/posting-check";
-import { saveUpload, uploadProblem } from "@/lib/uploads";
+import { saveUpload } from "@/lib/uploads";
 
 export type EventActionState = { error?: string } | undefined;
 
@@ -199,8 +200,8 @@ export async function postPhoto(_: EventActionState, form: FormData): Promise<Ev
 
   const file = form.get("photo");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a photo." };
-  const problem = uploadProblem(file);
-  if (problem) return { error: problem.replace("Pictures", "Photos") };
+  const problem = uploadProblem(file, "Photos");
+  if (problem) return { error: problem };
 
   const caption = String(form.get("caption") ?? "").trim().slice(0, 200);
   const hashtags = parseHashtags(form.get("hashtags"));

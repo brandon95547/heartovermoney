@@ -4,23 +4,32 @@
 // empties a form after its `action` runs, whatever the answer; sending it from `onSubmit` doesn't,
 // and `action` stays for a page whose script hasn't loaded yet. Once the answer has no error, the
 // form goes back to its saved values, as React would have done.
-import { startTransition, useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 
 export function useKeptForm<S extends { error?: string } | undefined>(
   action: (state: Awaited<S>, form: FormData) => Promise<S>,
-  // Asked first, for a change that can't be undone.
-  confirmText?: string,
+  { confirmText, check }: {
+    // Asked first, for a change that can't be undone.
+    confirmText?: string;
+    // Why the form can't be sent as it is, or null. Nothing is sent, and everything stays typed.
+    check?: (form: FormData) => string | null;
+  } = {},
 ) {
   const [state, send, pending] = useActionState<S, FormData>(action, undefined as Awaited<S>);
+  const [problem, setProblem] = useState<string | null>(null);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (state && !state.error) ref.current?.reset();
   }, [state]);
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (pending || (confirmText && !window.confirm(confirmText))) return;
+    if (pending) return;
     const form = new FormData(e.currentTarget);
+    const found = check?.(form) ?? null;
+    setProblem(found);
+    if (found || (confirmText && !window.confirm(confirmText))) return;
     startTransition(() => send(form));
   };
-  return { state, pending, form: { ref, action: send, onSubmit } };
+  // A failed check is shown where the server's own answer would be.
+  return { state: problem ? ({ error: problem } as Awaited<S>) : state, pending, form: { ref, action: send, onSubmit } };
 }

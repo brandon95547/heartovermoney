@@ -2,6 +2,7 @@
 // titles, figures and status labels. No state, so they render on the server.
 import Link from "next/link";
 import { toEasternInput } from "@/lib/eastern";
+import { PICTURE_ACCEPT } from "@/lib/picture-rules";
 
 const box = "w-full rounded-md bg-fog px-4 text-base outline-none focus:ring-2 focus:ring-ink/20";
 
@@ -67,8 +68,8 @@ export function AccountField({ label = "Their account", name = "account", userna
 
 export function ImagesField({ label = "Add pictures", name = "images", multiple = true }: { label?: string; name?: string; multiple?: boolean }) {
   return (
-    <Label label={label} hint="JPEG, PNG or WebP, up to 12 MB each">
-      <input type="file" name={name} accept="image/jpeg,image/png,image/webp" multiple={multiple}
+    <Label label={label} hint={multiple ? "JPEG, PNG or WebP, up to 12 MB together" : "JPEG, PNG or WebP, up to 12 MB"}>
+      <input type="file" name={name} accept={PICTURE_ACCEPT} multiple={multiple}
         className="block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-ink file:px-4 file:py-2 file:text-xs file:font-bold file:text-white" />
     </Label>
   );

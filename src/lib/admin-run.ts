@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import type { AdminState } from "@/components/admin-form";
 import { AdminError } from "@/lib/admin";
 import { SquareError } from "@/lib/payments/square";
-import { chosenFiles, saveUpload, uploadProblem } from "@/lib/uploads";
+import { uploadProblem } from "@/lib/picture-rules";
+import { chosenFiles, saveUpload } from "@/lib/uploads";
 
 export async function attempt(run: () => Promise<AdminState>): Promise<AdminState> {
   try {

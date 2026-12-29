@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { MAX_REQUEST_BYTES } from "./src/lib/picture-rules";
 
 // Tells search engines to leave a page out of their results.
 const noindex = [{ key: "X-Robots-Tag", value: "noindex" }];
@@ -29,9 +30,10 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
-    // Server Actions take 1 MB by default; posting a photo sends up to 12 MB
-    // (src/app/actions/events.ts), plus the rest of the form.
-    serverActions: { bodySizeLimit: "13mb" },
+    // A picture form sends more than the defaults: 1 MB for a Server Action, and 10 MB for a
+    // request that passes through src/proxy.ts, which cuts off the rest without an error.
+    serverActions: { bodySizeLimit: MAX_REQUEST_BYTES },
+    proxyClientMaxBodySize: MAX_REQUEST_BYTES,
   },
   turbopack: {
     rules: {

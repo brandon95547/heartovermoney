@@ -8,6 +8,7 @@ import { orderFood, postPhoto, removePhoto, toggleDownvote, toggleLike } from "@
 import { Message } from "@/components/form-message";
 import { buttonClass } from "@/components/ui";
 import { money } from "@/lib/format";
+import { formPictureProblem, PICTURE_ACCEPT } from "@/lib/picture-rules";
 import { useKeptForm } from "@/lib/use-kept-form";
 
 // Swiping right to left on the overview opens the details (as the client described).
@@ -122,7 +123,7 @@ export function RemovePhotoButton({ photoId, slug }: { photoId: string; slug: st
 }
 
 export function PhotoForm({ slug }: { slug: string }) {
-  const { state, pending, form } = useKeptForm(postPhoto);
+  const { state, pending, form } = useKeptForm(postPhoto, { check: (f) => formPictureProblem(f, "Photos") });
   const [preview, setPreview] = useState<string | null>(null);
   return (
     <form {...form} className="space-y-4">
@@ -130,7 +131,7 @@ export function PhotoForm({ slug }: { slug: string }) {
       <label className="flex aspect-[4/5] cursor-pointer items-center justify-center overflow-hidden rounded-md bg-fog text-sm text-muted">
         {/* eslint-disable-next-line @next/next/no-img-element -- a local preview of the chosen file */}
         {preview ? <img src={preview} alt="Your photo" className="h-full w-full object-cover" /> : "Tap to choose a photo"}
-        <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required className="sr-only"
+        <input name="photo" type="file" accept={PICTURE_ACCEPT} required className="sr-only"
           onChange={(e) => { const f = e.target.files?.[0]; setPreview(f ? URL.createObjectURL(f) : null); }} />
       </label>
       <label className="block">

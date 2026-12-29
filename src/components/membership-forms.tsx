@@ -10,7 +10,7 @@ function Change({ action, confirmText, className, label, children }: {
   action: (state: MembershipState, form: FormData) => Promise<MembershipState>;
   confirmText?: string; className: string; label: string; children?: React.ReactNode;
 }) {
-  const { state, pending, form } = useKeptForm(action, confirmText);
+  const { state, pending, form } = useKeptForm(action, { confirmText });
   return (
     <form {...form}>
       {children}
