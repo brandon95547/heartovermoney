@@ -11,11 +11,12 @@ import { ShareButton } from "@/components/event-client";
 import { PageHeader, Skeleton, buttonClass } from "@/components/ui";
 import { filmKindLabel } from "@/lib/format";
 import { getFilm } from "@/lib/queries";
+import { itemShare } from "@/lib/share";
 
 export async function generateMetadata({ params }: PageProps<"/films/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const found = await getFilm(slug);
-  return found ? { title: found.title } : {};
+  return found ? { title: found.title, description: found.summary, openGraph: await itemShare("films", slug, found.title) } : {};
 }
 
 export default function FilmPage(props: PageProps<"/films/[slug]">) {

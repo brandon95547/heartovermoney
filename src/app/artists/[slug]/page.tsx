@@ -14,7 +14,7 @@ import { getArtist, listArtworks } from "@/lib/queries";
 export async function generateMetadata({ params }: PageProps<"/artists/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const found = await getArtist(slug);
-  return found ? { title: found.name } : {};
+  return found ? { title: found.name, description: found.bio ?? undefined } : {};
 }
 
 export default function ArtistPage(props: PageProps<"/artists/[slug]">) {

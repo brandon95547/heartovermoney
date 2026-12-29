@@ -9,11 +9,12 @@ import { ArtImage } from "@/components/art-image";
 import { ArtworkCard } from "@/components/cards";
 import { Empty, PageHeader, SectionLabel, Skeleton } from "@/components/ui";
 import { filmForCity, getCity, listArtworks } from "@/lib/queries";
+import { itemShare } from "@/lib/share";
 
 export async function generateMetadata({ params }: PageProps<"/cities/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const found = await getCity(slug);
-  return found ? { title: `${found.name}, ${found.state}` } : {};
+  return found ? { title: `${found.name}, ${found.state}`, description: found.story, openGraph: await itemShare("cities", slug, found.name) } : {};
 }
 
 export default function CityPage(props: PageProps<"/cities/[slug]">) {

@@ -15,6 +15,7 @@ import { getUser } from "@/lib/dal";
 import { dayAndTime, eventDate, money, timeLeft } from "@/lib/format";
 import { withNext } from "@/lib/next-path";
 import { getLot, getScoreboard, getUnpaidWin, myTopBids } from "@/lib/queries";
+import { itemShare } from "@/lib/share";
 import { db, schema } from "@/db";
 import { eq } from "drizzle-orm";
 import { VIP_FROM } from "@/lib/membership";
@@ -22,7 +23,7 @@ import { VIP_FROM } from "@/lib/membership";
 export async function generateMetadata({ params }: PageProps<"/auctions/[id]">): Promise<Metadata> {
   const { id } = await params;
   const found = await getLot(id);
-  return found ? { title: `${found.title} auction` } : {};
+  return found ? { title: `${found.title} auction`, description: found.description, openGraph: await itemShare("auctions", id, found.title) } : {};
 }
 
 export default function LotPage(props: PageProps<"/auctions/[id]">) {

@@ -26,7 +26,11 @@ services:
       retries: 10
 
   app:
-    build: .
+    build:
+      context: .
+      # The pages built ahead of time put the site's address in their link previews.
+      args:
+        SITE_URL: ${SITE_URL:?set SITE_URL in .env}
     image: heartovermoney-app
     restart: unless-stopped
     # Memory ceiling, so a runaway here cannot take memory from the other sites on the server

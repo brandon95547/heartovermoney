@@ -6,11 +6,17 @@ import { BottomNav } from "@/components/bottom-nav";
 import { NoZoom } from "@/components/no-zoom";
 import { getNextEvent } from "@/lib/queries";
 import { SECTION_COOKIE } from "@/lib/sections";
+import { siteShare } from "@/lib/share";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const montserrat = Montserrat({ variable: "--font-montserrat", subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  // Link previews need whole addresses. Read at build time on prerendered pages.
+  metadataBase: new URL(siteUrl()),
+  openGraph: siteShare,
+  twitter: { card: "summary_large_image" },
   title: { default: "Heart Over Money", template: "%s · Heart Over Money" },
   description: "Limited-edition art from the mission. Each purchase helps send the next outreach.",
 };

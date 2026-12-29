@@ -52,6 +52,13 @@ and `MAIL_FROM` (and `CONTACT_EMAIL` for where Contact messages go). Without `SM
 nothing is sent; the email is written to the server log instead, so on a machine without
 mail the reset link is in the log.
 
+## Link previews
+
+A link pasted into a message or an email shows the page's title, description and a picture: the
+item's own (art, lot, city, film, event) from `/share/…`, and `public/share-card.jpg` elsewhere
+(`src/lib/share.ts`). Pages built ahead of time take the site's address from `SITE_URL` at build
+time, so set it when building for a server (`docker-compose.prod.yml` passes it in).
+
 ## What's in it
 
 | Area | Pages |

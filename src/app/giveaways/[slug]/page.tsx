@@ -10,8 +10,12 @@ import { PageHeader, Skeleton } from "@/components/ui";
 import { getUser } from "@/lib/dal";
 import { eventDate, money } from "@/lib/format";
 import { getGiveaway, getTicket } from "@/lib/queries";
+import { itemShare } from "@/lib/share";
 
-export const metadata: Metadata = { title: "Giveaway" };
+export async function generateMetadata({ params }: PageProps<"/giveaways/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  return { title: "Giveaway", openGraph: await itemShare("giveaways", slug, "Giveaway") };
+}
 
 export default function GiveawayPage(props: PageProps<"/giveaways/[slug]">) {
   return (

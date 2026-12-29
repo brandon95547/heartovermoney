@@ -12,11 +12,12 @@ import { getUser } from "@/lib/dal";
 import { kindLabel, money } from "@/lib/format";
 import { vipNote } from "@/lib/membership";
 import { filmForCity, getArtwork } from "@/lib/queries";
+import { itemShare } from "@/lib/share";
 
 export async function generateMetadata({ params }: PageProps<"/art/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const found = await getArtwork(slug);
-  return found ? { title: found.title, description: found.description } : {};
+  return found ? { title: found.title, description: found.description, openGraph: await itemShare("art", slug, found.title) } : {};
 }
 
 export default function ArtPage(props: PageProps<"/art/[slug]">) {
