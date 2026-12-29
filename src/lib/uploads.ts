@@ -24,6 +24,15 @@ export async function saveUpload(file: File): Promise<string> {
   return `/media/${name}`;
 }
 
+// Deletes the files behind a deleted record's pictures. Addresses that aren't uploads (the site's
+// own files) are left alone. The record is already gone, so a file that won't delete is logged.
+export async function deleteUploads(addresses: (string | null | undefined)[]) {
+  for (const address of addresses) {
+    if (!address?.startsWith("/media/")) continue;
+    await fs.rm(uploadPath(path.basename(address)), { force: true }).catch((err) => console.error(`[uploads] ${address} is still on disk:`, err));
+  }
+}
+
 // The pictures chosen in a form's file input (empty inputs send one empty file).
 export const chosenFiles = (form: FormData, name: string) =>
   form.getAll(name).filter((f): f is File => f instanceof File && f.size > 0);

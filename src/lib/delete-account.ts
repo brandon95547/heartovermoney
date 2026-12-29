@@ -1,13 +1,11 @@
 // "Delete my account": ends the membership, then erases everything about the person. Their row
 // stays without a name, because orders and certificates of authenticity need an owner.
 import "server-only";
-import fs from "node:fs/promises";
-import path from "node:path";
 import { and, eq, exists, gt, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { db, schema as s } from "@/db";
 import { endAppleLinks } from "@/lib/apple-links";
 import { stopCharges } from "@/lib/payments/memberships";
-import { uploadPath } from "@/lib/uploads";
+import { deleteUploads } from "@/lib/uploads";
 
 export const FORMER_NAME = "Former member";
 
@@ -44,9 +42,7 @@ export async function deleteAccount(userId: string) {
   });
   await forgetAddresses();
   await endAppleLinks();
-  for (const image of images.filter((i) => i.startsWith("/media/"))) {
-    await fs.rm(uploadPath(path.basename(image)), { force: true }).catch((err) => console.error(`[delete account] ${image} is still on disk:`, err));
-  }
+  await deleteUploads(images);
 }
 
 // A deleted person's order that is still to be shipped keeps its address until it has gone. Run

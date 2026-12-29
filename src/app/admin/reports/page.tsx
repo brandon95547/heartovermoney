@@ -29,7 +29,7 @@ async function Reports() {
     <ul className="space-y-4">
       {reports.map((r) => (
         <li key={r.id} className={`flex gap-4 rounded-md border p-4 text-sm ${r.handledAt ? "border-line opacity-70" : "border-ink"}`}>
-          {r.image && <div className="relative size-24 shrink-0 overflow-hidden rounded-sm bg-mist"><ArtImage src={r.image} alt={r.caption || `Photo by @${r.person}`} sizes="96px" /></div>}
+          {r.image && <div className="relative size-24 shrink-0 overflow-hidden rounded-sm bg-mist"><ArtImage src={r.image} alt={r.caption || `Photo by @${r.person}`} sizes="96px" unoptimized={!!r.removedAt} /></div>}
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex items-start justify-between gap-3">
               <p><b>{REPORT_REASONS[r.reason]}</b><br />{r.image ? "Photo" : "Messages"} by @{r.person}</p>

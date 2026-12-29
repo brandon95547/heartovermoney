@@ -28,7 +28,7 @@ async function Removed() {
     <ul className="divide-y divide-line">
       {photos.map((p) => (
         <li key={p.id} className="flex gap-4 py-4">
-          <div className="relative size-24 shrink-0 overflow-hidden rounded-sm bg-mist"><ArtImage src={p.image} alt={p.caption || `Photo by @${p.username}`} sizes="96px" /></div>
+          <div className="relative size-24 shrink-0 overflow-hidden rounded-sm bg-mist"><ArtImage src={p.image} alt={p.caption || `Photo by @${p.username}`} sizes="96px" unoptimized /></div>
           <div className="min-w-0 flex-1 space-y-1 text-sm">
             <p className="font-semibold">@{p.username} · {p.eventTitle}</p>
             {p.caption && <p className="truncate">{p.caption}</p>}

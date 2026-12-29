@@ -10,6 +10,7 @@ import { AdminError, accountFrom, adminActor, audit, slugify } from "@/lib/admin
 import { cents, isUuid, text, url, whole } from "@/lib/admin-forms";
 import { attempt, refreshSite, savePictures } from "@/lib/admin-run";
 import { fromEasternInput } from "@/lib/eastern";
+import { deleteUploads } from "@/lib/uploads";
 
 const KINDS = ["merch", "shoes", "print", "founders_art"] as const;
 
@@ -68,9 +69,9 @@ export async function deleteArtwork(_: AdminState, form: FormData): Promise<Admi
     const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(s.orderItems).where(eq(s.orderItems.artworkId, id));
     const [{ e }] = await db.select({ e: sql<number>`count(*)::int` }).from(s.editions).where(eq(s.editions.artworkId, id));
     if (n || e) throw new AdminError("This piece has been sold, so it stays on record. Set its edition size to the number sold to close it.");
-    const [piece] = await db.select({ title: s.artworks.title }).from(s.artworks).where(eq(s.artworks.id, id)).limit(1);
     await db.delete(s.cartItems).where(eq(s.cartItems.artworkId, id));
-    await db.delete(s.artworks).where(eq(s.artworks.id, id));
+    const [piece] = await db.delete(s.artworks).where(eq(s.artworks.id, id)).returning({ title: s.artworks.title, images: s.artworks.images });
+    await deleteUploads(piece?.images ?? []);
     await audit(admin.id, "deleted the piece", piece?.title ?? id);
     refreshSite();
     return { ok: "Deleted." };

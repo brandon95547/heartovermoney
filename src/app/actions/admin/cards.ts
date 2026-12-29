@@ -9,6 +9,7 @@ import type { AdminState } from "@/components/admin-form";
 import { AdminError, adminActor, audit, slugify } from "@/lib/admin";
 import { checked, isUuid, text, whole } from "@/lib/admin-forms";
 import { attempt, refreshSite, savePictures } from "@/lib/admin-run";
+import { deleteUploads } from "@/lib/uploads";
 
 async function cardType(id: FormDataEntryValue | null) {
   const [type] = isUuid(id) ? await db.select({ id: s.cardTypes.id, name: s.cardTypes.name }).from(s.cardTypes).where(eq(s.cardTypes.id, id)).limit(1) : [];
@@ -47,7 +48,8 @@ export async function removeCardType(_: AdminState, form: FormData): Promise<Adm
     if (!type) throw new AdminError("That card type no longer exists.");
     const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(s.cards).where(eq(s.cards.typeId, type.id));
     if (n) throw new AdminError("Some decks have this type of card, so it stays.");
-    await db.delete(s.cardTypes).where(eq(s.cardTypes.id, type.id));
+    const [gone] = await db.delete(s.cardTypes).where(eq(s.cardTypes.id, type.id)).returning({ image: s.cardTypes.image });
+    await deleteUploads([gone?.image]);
     await audit(admin.id, "removed the card type", type.name);
     refreshSite();
     return { ok: "Removed." };

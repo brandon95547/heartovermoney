@@ -10,6 +10,7 @@ import { isUuid, text, url, whole } from "@/lib/admin-forms";
 import { attempt, refreshSite, savePictures } from "@/lib/admin-run";
 import { CONTENT_DEFAULTS, type ContentKey } from "@/lib/content";
 import { fromEasternInput } from "@/lib/eastern";
+import { deleteUploads } from "@/lib/uploads";
 
 const KINDS = ["music_video", "city_film", "mission_story", "behind_the_scenes"] as const;
 
@@ -54,7 +55,8 @@ export async function deleteFilm(_: AdminState, form: FormData): Promise<AdminSt
     const admin = await adminActor();
     const id = form.get("id");
     if (!isUuid(id)) throw new AdminError("That film no longer exists.");
-    const [film] = await db.delete(s.films).where(eq(s.films.id, id)).returning({ title: s.films.title });
+    const [film] = await db.delete(s.films).where(eq(s.films.id, id)).returning({ title: s.films.title, poster: s.films.poster });
+    await deleteUploads([film?.poster]);
     await audit(admin.id, "deleted the film", film?.title ?? id);
     refreshSite();
     return { ok: "Deleted." };

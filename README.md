@@ -138,7 +138,8 @@ access). Pictures added in the admin panel are saved with posted photos in `UPLO
   `npm run db:migrate`.
 - `scripts/seed.ts`: the demo data, and the placeholder pictures in `public/placeholders/`.
 - Photos people post are saved in `storage/uploads/` (not in git), or wherever `UPLOAD_DIR`
-  points, and served by `/media/[name]`.
+  points, and served by `/media/[name]`. A removed photo goes only to admins, and deleting a
+  record deletes its picture files (`docs/adr/0004-removed-and-deleted-pictures.md`).
 
 ## Staging
 
