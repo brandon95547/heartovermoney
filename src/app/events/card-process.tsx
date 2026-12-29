@@ -81,6 +81,13 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
     setJokerLate(result.late);
   };
 
+  // Enter in a step's text box sends the form. Only the last step registers: before it, go on.
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    if (step === "claim") return form.onSubmit(e);
+    e.preventDefault();
+    if (canGoOn) next();
+  };
+
   if (state?.done) return <Done {...state.done} event={event} vipMember={vipMember} />;
 
   if (!options.length) {
@@ -95,7 +102,7 @@ export function CardProcess({ event, options, tagline: savedTagline, shipAddress
 
   return (
     // On a phone on its side the arrows stand beside the step, so they stay above the bottom bar.
-    <form {...form} className="flex flex-1 flex-col px-6 pb-8 short:grid short:grid-cols-[auto_minmax(0,1fr)_auto] short:grid-rows-[auto_1fr_auto] short:gap-x-4 short:gap-y-2 short:pb-3">
+    <form {...form} onSubmit={onSubmit} className="flex flex-1 flex-col px-6 pb-8 short:grid short:grid-cols-[auto_minmax(0,1fr)_auto] short:grid-rows-[auto_1fr_auto] short:gap-x-4 short:gap-y-2 short:pb-3">
       <input type="hidden" name="eventId" value={event.id} />
       <input type="hidden" name="favorite" value={favorite?.id ?? ""} />
       <input type="hidden" name="tagline" value={tagline} />
