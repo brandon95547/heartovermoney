@@ -60,6 +60,13 @@ services:
       SQUARE_PLAN_MISSION_PARTNER: ${SQUARE_PLAN_MISSION_PARTNER:-}
       SQUARE_PLAN_SEVEN_HUNDRED_CLUB: ${SQUARE_PLAN_SEVEN_HUNDRED_CLUB:-}
       SQUARE_PLAN_MISSION_SPONSOR: ${SQUARE_PLAN_MISSION_SPONSOR:-}
+      # Email: SMTP_URL, or the four parts (see .env.example).
+      SMTP_URL: ${SMTP_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
       UPLOAD_DIR: /app/storage/uploads
     ports:
       - "127.0.0.1:3100:3000"
