@@ -47,7 +47,7 @@ export function Search() {
           </Row>
         )}
       </View>
-      {!q ? <T tone="muted">{posts ? "Search the photos people post, the events and the stories." : "Search the collections, artists, merch, shoes and auction lots."}</T>
+      {!q && (posts || !(type || available)) ? <T tone="muted">{posts ? "Search the photos people post, the events and the stories." : "Search the collections, artists, merch, shoes and auction lots."}</T>
         : posts ? <Posts q={q} /> : <Products q={q} type={type} available={available} />}
     </Page>
   );
@@ -58,7 +58,7 @@ function Products({ q, type, available }: { q: string; type: Type; available: bo
   return (
     <Loaded screen={screen}>
       {(r) => {
-        if (!r.artworks.length && !r.lots.length && !r.cities.length && !r.artists.length) return <Empty>Nothing matches “{q}”{available || type ? " with these filters" : ""}.</Empty>;
+        if (!r.artworks.length && !r.lots.length && !r.cities.length && !r.artists.length) return <Empty>{q ? `Nothing matches “${q}”${available || type ? " with these filters" : ""}.` : "Nothing with these filters yet."}</Empty>;
         const now = new Date();
         return (
           <View style={{ gap: 32 }}>

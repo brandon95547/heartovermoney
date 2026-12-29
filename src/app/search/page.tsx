@@ -80,7 +80,7 @@ async function SearchForm({ searchParams }: { searchParams: SP }) {
 
 async function Results({ searchParams }: { searchParams: SP }) {
   const { posts, q, filters } = await read(searchParams);
-  if (!q) {
+  if (!q && (posts || !(filters.type || filters.available))) {
     return <p className="text-sm text-muted">{posts ? "Search the photos people post, the events and the stories." : "Search the collections, artists, merch, shoes and auction lots."}</p>;
   }
   return posts ? <PostsResults q={q} /> : <ProductResults q={q} filters={filters} />;
@@ -92,7 +92,7 @@ async function ProductResults({ q, filters }: { q: string; filters: SearchFilter
   const r = await search(q, filters);
   const now = new Date();
   if (!r.artworks.length && !r.lots.length && !r.cities.length && !r.artists.length) {
-    return <Empty>Nothing matches “{q}”{filters.available || filters.type ? " with these filters" : ""}.</Empty>;
+    return <Empty>{q ? `Nothing matches “${q}”${filters.available || filters.type ? " with these filters" : ""}.` : "Nothing with these filters yet."}</Empty>;
   }
   return (
     <div className="space-y-8">

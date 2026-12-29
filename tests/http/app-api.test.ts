@@ -123,3 +123,13 @@ test("the website opens signed in from the app, once", async () => {
   assert.ok((await act("exchangeCode", { args: [{ code: await code(), secret }] })).token);
   assert.equal((await act("openWebsite", { args: ["https://evil.example/"] }, me)).result.url.includes("evil"), false);
 });
+
+test("search: filters work without words, and % is plain text", async () => {
+  const find = async (query: string) => (await get(`searchProducts?${query}`)).data;
+  const merch = await find("q=&type=merch");
+  assert.ok(merch.artworks.length && merch.artworks.every((a: Any) => a.kind === "merch"));
+  assert.deepEqual([merch.lots, merch.cities, merch.artists], [[], [], []]);
+  const available = await find("q=&available=1");
+  assert.ok(available.artworks.length);
+  for (const query of ["q=", "q=%25"]) assert.deepEqual(await find(query), { artworks: [], lots: [], cities: [], artists: [] }, query);
+});

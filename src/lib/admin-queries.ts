@@ -3,6 +3,7 @@ import "server-only";
 import { connection } from "next/server";
 import { type AnyColumn, and, asc, desc, eq, getTableColumns, gt, inArray, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 import { type PgTable, alias } from "drizzle-orm/pg-core";
+import { contains } from "@/lib/like";
 import { db, schema as s } from "@/db";
 import { CLUB_TIER_IDS } from "@/lib/membership";
 import { PLACED } from "@/lib/payments/placed";
@@ -123,7 +124,7 @@ export async function listAdminEditions(filter: { pieceId?: string; q?: string }
   const where = [];
   if (filter.pieceId) where.push(eq(s.editions.artworkId, filter.pieceId));
   if (filter.q) {
-    const like = `%${filter.q.replace(/[%_]/g, "")}%`;
+    const like = contains(filter.q);
     where.push(sql`(${s.editions.certificateCode} ilike ${like} or ${s.users.username} ilike ${like})`);
   }
   return db.select({
@@ -237,7 +238,7 @@ export async function listMembers(filter: MemberFilter = "all", q = "") {
   if (filter === "club") where.push(inArray(s.users.membershipTier, CLUB_TIER_IDS));
   if (filter === "admin") where.push(eq(s.users.role, "admin"));
   if (q) {
-    const like = `%${q.replace(/[%_]/g, "")}%`;
+    const like = contains(q);
     where.push(sql`(${s.users.username} ilike ${like} or ${s.users.displayName} ilike ${like} or ${s.users.email} ilike ${like})`);
   }
   return db.select({

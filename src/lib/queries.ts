@@ -6,6 +6,7 @@ import "server-only";
 import { cache } from "react";
 import { connection } from "next/server";
 import { and, asc, desc, eq, getTableColumns, gt, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { contains } from "@/lib/like";
 import { db, schema as s } from "@/db";
 import { photosFor } from "@/lib/blocks";
 import { isUuid } from "@/lib/admin-forms";
@@ -473,23 +474,30 @@ export async function orderResults(order: { id: string; eventId: string | null }
 export type SearchFilters = { available?: boolean; type?: "art" | "merch" | "shoes" };
 
 // Products search: art, auction lots, collections and artists. `available` leaves out sold-out
-// pieces; `type` narrows the art to fine art (prints and founders art), merch or shoes.
+// pieces; `type` narrows the art to fine art (prints and founders art), merch or shoes. With no
+// words, the filters alone list everything they allow; with neither, there is nothing to list.
 export async function search(term: string, filters: SearchFilters = {}) {
   await connection();
-  const like = `%${term.replace(/[%_]/g, "")}%`;
+  if (!term && !filters.type && !filters.available) return { artworks: [], lots: [], cities: [], artists: [] };
+  const like = contains(term);
   const artWhere = [or(ilike(s.artworks.title, like), ilike(s.artists.name, like), ilike(s.cities.name, like))];
   if (filters.available) artWhere.push(sql`${soldCount} < ${s.artworks.editionSize}`);
   if (filters.type === "art") artWhere.push(inArray(s.artworks.kind, ["print", "founders_art"]));
   if (filters.type === "merch" || filters.type === "shoes") artWhere.push(eq(s.artworks.kind, filters.type));
-  const [artworks, lots, cities, artists] = await Promise.all([
-    db.select(artworkCard).from(s.artworks)
+  const art = db.select(artworkCard).from(s.artworks)
       .innerJoin(s.artists, eq(s.artists.id, s.artworks.artistId))
       .innerJoin(s.cities, eq(s.cities.id, s.artworks.cityId))
-      .where(and(...artWhere)).limit(30),
-    db.select(lotCard).from(s.lots).where(and(listed, or(ilike(s.lots.title, like), ilike(s.lots.maker, like)),
-      filters.available ? eq(s.lots.status, "open") : undefined)).limit(10),
-    db.select().from(s.cities).where(ilike(s.cities.name, like)).limit(10),
-    db.select({ slug: s.artists.slug, name: s.artists.name }).from(s.artists).where(ilike(s.artists.name, like)).limit(10),
+      .where(and(...artWhere)).orderBy(asc(s.artworks.title)).$dynamic();
+  const lotQuery = db.select(lotCard).from(s.lots).where(and(listed, or(ilike(s.lots.title, like), ilike(s.lots.maker, like)),
+    filters.available ? and(eq(s.lots.status, "open"), gt(s.lots.auctionEndsAt, new Date())) : undefined))
+    .orderBy(asc(s.lots.auctionEndsAt)).$dynamic();
+  // Without words every match is listed. Lots have no kind, and artists and collections are
+  // found only by name.
+  const [artworks, lots, cities, artists] = await Promise.all([
+    term ? art.limit(30) : art,
+    !term && filters.type ? [] : term ? lotQuery.limit(10) : lotQuery,
+    term ? db.select().from(s.cities).where(ilike(s.cities.name, like)).limit(10) : [],
+    term ? db.select({ slug: s.artists.slug, name: s.artists.name }).from(s.artists).where(ilike(s.artists.name, like)).limit(10) : [],
   ]);
   return { artworks, lots, cities, artists };
 }
@@ -542,7 +550,7 @@ export async function filmForCity(citySlug: string) {
 // Posts search: photos on the walls (by caption, poster or city), events and films.
 export async function searchPosts(term: string, viewerId?: string) {
   await connection();
-  const like = `%${term.replace(/[%_]/g, "")}%`;
+  const like = contains(term);
   const [photos, events, films] = await Promise.all([
     db.select({
       id: s.photos.id, image: s.photos.image, caption: s.photos.caption, username: s.users.username,
@@ -550,7 +558,7 @@ export async function searchPosts(term: string, viewerId?: string) {
     }).from(s.photos).innerJoin(s.users, eq(s.users.id, s.photos.userId))
       .innerJoin(s.events, eq(s.events.id, s.photos.eventId)).innerJoin(s.cities, eq(s.cities.id, s.events.cityId))
       .where(and(isNull(s.photos.removedAt), ...photosFor(viewerId), or(ilike(s.photos.caption, like), ilike(s.users.username, like), ilike(s.cities.name, like),
-        ilike(s.events.title, like), sql`${s.photos.hashtags}::text ilike ${`%${term.replace(/^#/, "").replace(/[%_]/g, "")}%`}`)))
+        ilike(s.events.title, like), sql`${s.photos.hashtags}::text ilike ${contains(term.replace(/^#/, ""))}`)))
       .orderBy(desc(s.photos.createdAt)).limit(30),
     db.select({ slug: s.events.slug, title: s.events.title, startsAt: s.events.startsAt, cityName: s.cities.name })
       .from(s.events).innerJoin(s.cities, eq(s.cities.id, s.events.cityId))
