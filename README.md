@@ -49,7 +49,8 @@ make them, and copy the four ids it prints into the settings.
 
 A guest checking out gets a 6-digit code by email and types it before the order's account is
 opened (`src/lib/email-code.ts`), so a server without mail can't take guest orders from real people.
-Password resets, those codes and Contact messages send email through any SMTP provider: set `SMTP_URL` (or `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`)
+A bidder who is outbid gets an email and, with the app, a phone notification (`src/lib/outbid.ts`).
+Password resets, those codes, auction news and Contact messages send email through any SMTP provider: set `SMTP_URL` (or `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`)
 and `MAIL_FROM` (and `CONTACT_EMAIL` for where Contact messages go). Without those server settings
 nothing is sent; the email is written to the server log instead, so on a machine without
 mail the reset link is in the log.

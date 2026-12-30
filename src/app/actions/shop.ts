@@ -3,10 +3,11 @@
 // Buying: the cart, checkout, Buy Now and bids. Checkout and Buy Now start an order, which its
 // pay page (/orders/[id]/pay) charges. Every action checks who is buying itself.
 import bcrypt from "bcryptjs";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
@@ -17,6 +18,7 @@ import { sendEmailCode, takeEmailCode } from "@/lib/email-code";
 import { money } from "@/lib/format";
 import { readGuestCart, writeGuestCart } from "@/lib/guest-cart";
 import { VIP_FROM, needsVip } from "@/lib/membership";
+import { tellOutbid } from "@/lib/outbid";
 import { type Buyer, OrderError } from "@/lib/payments/goods";
 import { beginOrder } from "@/lib/payments/begin";
 import { createSession } from "@/lib/session";
@@ -143,8 +145,9 @@ export async function placeBid(_: ActionState, form: FormData): Promise<ActionSt
   const amountCents = Math.round(Number(form.get("amount")) * 100);
   if (!Number.isFinite(amountCents) || amountCents <= 0) return { error: "Enter a bid amount." };
   const now = new Date();
+  let passed: { userId: string; title: string } | null = null;
   try {
-    await db.transaction(async (tx) => {
+    passed = await db.transaction(async (tx) => {
       await tx.execute(sql`select id from ${s.lots} where id = ${lotId} for update`);
       const [lot] = await tx.select().from(s.lots).where(eq(s.lots.id, lotId)).limit(1);
       if (!lot || lot.status !== "open") throw new OrderError("Bidding on this lot has closed.");
@@ -152,14 +155,22 @@ export async function placeBid(_: ActionState, form: FormData): Promise<ActionSt
       if (lot.isArt && !user.isVip) throw new OrderError(ART_LOT_VIP_ONLY);
       if (now < lot.auctionStartsAt) throw new OrderError("Bidding opens when the live auction starts at the event.");
       if (now > lot.auctionEndsAt) throw new OrderError("Bidding on this lot has closed.");
-      const [{ top }] = await tx.select({ top: sql<number | null>`max(${s.bids.amountCents})` }).from(s.bids).where(eq(s.bids.lotId, lotId));
+      const [leader] = await tx.select({ userId: s.bids.userId, amountCents: s.bids.amountCents }).from(s.bids)
+        .where(eq(s.bids.lotId, lotId)).orderBy(desc(s.bids.amountCents)).limit(1);
+      const top = leader?.amountCents ?? null;
       const min = minimumBid(lot, top);
       if (amountCents < min) throw new OrderError(top ? `The next bid has to be at least ${money(min)}.` : `Bids start at ${money(min)}.`);
       await tx.insert(s.bids).values({ lotId, userId: user.id, amountCents });
+      // Raising your own leading bid outbids nobody.
+      return leader && leader.userId !== user.id ? { userId: leader.userId, title: lot.title } : null;
     });
   } catch (err) {
     if (err instanceof OrderError) return { error: err.message };
     throw err;
+  }
+  if (passed) {
+    const outbid = { ...passed, lotId, cents: amountCents };
+    after(() => tellOutbid(outbid));
   }
   revalidatePath(`/auctions/${lotId}`);
   revalidatePath("/auctions");

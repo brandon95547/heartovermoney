@@ -1,4 +1,4 @@
-// Sending email: password resets and Contact messages. To send through any provider, set SMTP_URL
+// Sending email: password resets, Contact messages, auction news. To send through any provider, set SMTP_URL
 // (e.g. smtps://user:pass@smtp.example.com:465), or SMTP_HOST, SMTP_PORT, SMTP_USER and SMTP_PASS,
 // which need no encoding of the @ or the password. MAIL_FROM sets the sender. Without
 // them nothing is sent: the message is written to the server log instead, so the flows still
