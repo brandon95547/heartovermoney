@@ -2,7 +2,7 @@
 // it is live the page keeps itself up to date.
 import { useState } from "react";
 import { StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
-import { bidPrice, bidStanding, canBidOn, lotNote, lotPhase, minimumBid, PHASE_TITLE, refreshSeconds } from "@/lib/auctions";
+import { bidPrice, bidStanding, canBidOn, lotNote, LATE_BID_NOTE, lotPhase, minimumBid, PHASE_TITLE, refreshSeconds } from "@/lib/auctions";
 import { dayAndTime, money, timeLeft } from "@/lib/format";
 import { VIP_FROM } from "@/lib/membership";
 import { withNext } from "@/lib/next-path";
@@ -13,6 +13,7 @@ import { useForm } from "~/lib/use-action";
 import { useScreen } from "~/lib/use-screen";
 import { color, font, radius, size } from "~/theme";
 import { Divider, ProgressBar } from "~/ui/bits";
+import { Checkbox } from "~/ui/check";
 import { EventHeading } from "~/ui/event-heading";
 import { Gallery } from "~/ui/gallery";
 import { Loaded, Page } from "~/ui/page";
@@ -33,7 +34,7 @@ export function Lot({ id }: { id: string }) {
   );
 }
 
-function Details({ data: { lot, fundedPercent, myTopCents, unpaidOrder } }: { data: Data }) {
+function Details({ data: { lot, fundedPercent, myTopCents, myLimitCents, unpaidOrder } }: { data: Data }) {
   const { width } = useColumn();
   const { height } = useWindowDimensions();
   const now = new Date(), phase = lotPhase(lot, now);
@@ -63,11 +64,12 @@ function Details({ data: { lot, fundedPercent, myTopCents, unpaidOrder } }: { da
             <T size={20} weight="bold" leading={1.5} tone={before ? "muted" : "ink"} style={{ textAlign: "right" }}><T size={12} leading={2.5}>{price.label}: </T>{money(price.cents, { cents: true })}</T>
             {!closed && <T size={12} leading={1.6} style={{ textAlign: "right" }}>{live ? "Time left" : "Auction Time"}: <T size={12} tone={live ? "alert" : "go"}>{timeLeft(at, now)} | {dayAndTime(at, now)}</T></T>}
             {lot.bidCount > 0 && <T size={12} tone="muted">{lot.bidCount} bid{lot.bidCount === 1 ? "" : "s"}</T>}
+            {live && <T size={12} tone="muted" style={{ textAlign: "right" }}>{LATE_BID_NOTE}</T>}
           </View>
         </Row>
         {standing && (
           <View accessibilityLiveRegion="polite" style={[styles.standing, { backgroundColor: standing === "outbid" ? color.alertTint : color.goTint }]}>
-            <T weight="semibold" tone={standing === "outbid" ? "alert" : "go"}>{standing === "outbid" ? `You've been outbid. The current bid is ${money(price.cents, { cents: true })}.` : "You're the highest bidder."}</T>
+            <T weight="semibold" tone={standing === "outbid" ? "alert" : "go"}>{standing === "outbid" ? `You've been outbid. The current bid is ${money(price.cents, { cents: true })}.` : `You're the highest bidder.${myLimitCents ? ` We'll bid for you up to ${money(myLimitCents)}.` : ""}`}</T>
           </View>
         )}
         {unpaidOrder ? (
@@ -96,6 +98,7 @@ function Actions({ data: { lot } }: { data: Data }) {
   const bid = useForm("placeBid", { onDone: ({ result }) => { if (!result?.error) { setTyped(""); void askForNotifications(); } } });
   const [bidding, setBidding] = useState(false);
   const [typed, setTyped] = useState("");
+  const [auto, setAuto] = useState(false);
   // Someone else's higher bid moves the least up under the person's fingers.
   const amount = Number(typed) >= least ? typed : String(least);
   const note = lotNote(lot, phase, user);
@@ -110,11 +113,17 @@ function Actions({ data: { lot } }: { data: Data }) {
         <Row style={{ gap: 12 }}>
           <Row style={styles.amount}>
             <T size={16} weight="semibold">$</T>
-            <TextInput accessibilityLabel="Your bid in dollars" keyboardType="number-pad" value={typed} placeholder={String(least)} placeholderTextColor={color.muted} onChangeText={(v) => setTyped(v.replace(/\D/g, ""))}
+            <TextInput accessibilityLabel={auto ? "Your highest bid in dollars" : "Your bid in dollars"} keyboardType="number-pad" value={typed} placeholder={String(least)} placeholderTextColor={color.muted} onChangeText={(v) => setTyped(v.replace(/\D/g, ""))}
               maxLength={7} maxFontSizeMultiplier={1.5} style={styles.input} />
           </Row>
-          <Button look="black" disabled={bid.pending} onPress={() => bid.submit({ lotId: lot.id, amount })}>{bid.pending ? "Bidding…" : `Bid $${Number(amount).toLocaleString("en-US")}`}</Button>
+          <Button look="black" disabled={bid.pending} onPress={() => bid.submit({ lotId: lot.id, amount, auto: auto ? "on" : "" })}>{bid.pending ? "Bidding…" : `Bid ${auto ? "up to " : ""}$${Number(amount).toLocaleString("en-US")}`}</Button>
         </Row>
+      )}
+      {bidding && canBid && (
+        <>
+          <Checkbox label="Make this my highest bid and bid for me" checked={auto} onChange={setAuto} />
+          {auto && <T size={12} tone="muted">We bid only as much as it takes to keep you ahead, up to this amount.</T>}
+        </>
       )}
       <Notice good={!bid.failure && !bid.state?.error}>{bid.failure ?? bid.state?.error ?? bid.state?.ok}</Notice>
       {note && (

@@ -7,12 +7,13 @@ import { eventDate, filmKindLabel } from "@/lib/format";
 import { useScreen } from "~/lib/use-screen";
 import { color, radius } from "~/theme";
 import { Divider, Empty, Pills } from "~/ui/bits";
+import { Checkbox } from "~/ui/check";
 import { Field } from "~/ui/field";
 import { Grid } from "~/ui/grid";
-import { Check, Search as SearchIcon } from "~/ui/icons";
+import { Search as SearchIcon } from "~/ui/icons";
 import { Loaded, Page } from "~/ui/page";
 import { Picture } from "~/ui/picture";
-import { Go, Row, Tap, TextLink } from "~/ui/press";
+import { Go, Row, TextLink } from "~/ui/press";
 import { SectionLabel, T } from "~/ui/text";
 import { ArtGrid, LotCard } from "~/features/shop/cards";
 
@@ -40,10 +41,7 @@ export function Search() {
         ) : (
           <Row style={{ flexWrap: "wrap", gap: 12 }}>
             <Pills label="Kind" options={TYPES} value={type} onChange={setType} />
-            <Tap accessibilityRole="checkbox" accessibilityState={{ checked: available }} onPress={() => setAvailable((a) => !a)} hitSlop={10} style={styles.check}>
-              <View style={[styles.box, available && { backgroundColor: color.ink, borderColor: color.ink }]}>{available && <Check size={12} color={color.paper} strokeWidth={3} />}</View>
-              <T size={12} weight="semibold">Available only</T>
-            </Tap>
+            <Checkbox label="Available only" checked={available} onChange={setAvailable} />
           </Row>
         )}
       </View>
@@ -126,8 +124,6 @@ const List = ({ title, items }: { title: string; items: { to: string; title: str
 const styles = StyleSheet.create({
   input: { borderRadius: radius.pill, paddingLeft: 44 },
   icon: { position: "absolute", left: 16, top: 0, bottom: 0, justifyContent: "center" },
-  check: { flexDirection: "row", alignItems: "center", gap: 6 },
-  box: { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: color.muted, alignItems: "center", justifyContent: "center" },
   wrap: { flexWrap: "wrap", gap: 16, alignItems: "flex-start" },
   chip: { minHeight: 44, justifyContent: "center", borderRadius: radius.pill, backgroundColor: color.fog, paddingHorizontal: 16 },
 });

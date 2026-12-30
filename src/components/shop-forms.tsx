@@ -34,6 +34,7 @@ export function LotActions({ lotId, canBuyNow, canBid, minBidDollars, buyNowLabe
   const [buyState, buyAction, buying] = useActionState(buyNow, undefined);
   const { state: bidState, pending: bidding, form: bidForm } = useKeptForm(placeBid);
   const [bidOpen, setBidOpen] = useState(false);
+  const [auto, setAuto] = useState(false);
   const amount = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const input = amount.current;
@@ -54,15 +55,22 @@ export function LotActions({ lotId, canBuyNow, canBid, minBidDollars, buyNowLabe
       </div>
       <Message state={buyState} />
       {bidOpen && canBid && (
-        <form {...bidForm} className="mt-4 flex items-center gap-3">
+        <form {...bidForm} className="mt-4">
           <input type="hidden" name="lotId" value={lotId} />
-          <label className="flex h-12 flex-1 items-center rounded-full bg-fog px-5">
-            <span className="mr-1 font-semibold">$</span>
-            <span className="sr-only">Your bid in dollars</span>
-            <input ref={amount} name="amount" type="number" inputMode="numeric" min={minBidDollars} step="25" defaultValue={minBidDollars} required
-              className="w-full bg-transparent text-base font-semibold outline-none" />
+          <div className="flex items-center gap-3">
+            <label className="flex h-12 flex-1 items-center rounded-full bg-fog px-5">
+              <span className="mr-1 font-semibold">$</span>
+              <span className="sr-only">{auto ? "Your highest bid in dollars" : "Your bid in dollars"}</span>
+              <input ref={amount} name="amount" type="number" inputMode="numeric" min={minBidDollars} step={auto ? "1" : "25"} defaultValue={minBidDollars} required
+                className="w-full bg-transparent text-base font-semibold outline-none" />
+            </label>
+            <button disabled={bidding} className={buttonClass("black")}>{bidding ? "Bidding…" : "Bid"}</button>
+          </div>
+          <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-2.5 text-sm short:min-h-8">
+            <input type="checkbox" name="auto" checked={auto} onChange={(e) => setAuto(e.target.checked)} className="size-[18px] shrink-0 accent-ink" />
+            <span>Make this my highest bid and bid for me</span>
           </label>
-          <button disabled={bidding} className={buttonClass("black")}>{bidding ? "Bidding…" : "Bid"}</button>
+          {auto && <p className="text-xs text-muted">We bid only as much as it takes to keep you ahead, up to this amount.</p>}
         </form>
       )}
       <Message state={bidState} />

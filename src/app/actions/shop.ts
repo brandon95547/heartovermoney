@@ -3,7 +3,7 @@
 // Buying: the cart, checkout, Buy Now and bids. Checkout and Buy Now start an order, which its
 // pay page (/orders/[id]/pay) charges. Every action checks who is buying itself.
 import bcrypt from "bcryptjs";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -11,15 +11,14 @@ import { after } from "next/server";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { db, schema as s } from "@/db";
-import { isHidden, minimumBid } from "@/lib/auctions";
 import { isUuid } from "@/lib/admin-forms";
+import { takeBid } from "@/lib/bidding";
 import { getUser } from "@/lib/dal";
 import { sendEmailCode, takeEmailCode } from "@/lib/email-code";
-import { money } from "@/lib/format";
 import { readGuestCart, writeGuestCart } from "@/lib/guest-cart";
-import { VIP_FROM, needsVip } from "@/lib/membership";
+import { needsVip } from "@/lib/membership";
 import { tellOutbid } from "@/lib/outbid";
-import { type Buyer, OrderError } from "@/lib/payments/goods";
+import type { Buyer } from "@/lib/payments/goods";
 import { beginOrder } from "@/lib/payments/begin";
 import { createSession } from "@/lib/session";
 import { newUsername } from "@/lib/usernames";
@@ -29,8 +28,6 @@ import { newUsername } from "@/lib/usernames";
 export type ActionState = { error?: string; ok?: string; confirm?: string; keep?: boolean } | undefined;
 
 const GUEST_VIP_ONLY = "Art and early drops are for VIP members. Sign in as a VIP to check out.";
-// At the live auction anyone signed in can bid, except on art (the client's "art is VIP only").
-const ART_LOT_VIP_ONLY = `Art lots are for VIP members. Become a VIP from ${VIP_FROM} a month.`;
 
 async function signedIn(next: string) {
   const user = await getUser();
@@ -144,35 +141,11 @@ export async function placeBid(_: ActionState, form: FormData): Promise<ActionSt
   const user = await signedIn(`/auctions/${lotId}`);
   const amountCents = Math.round(Number(form.get("amount")) * 100);
   if (!Number.isFinite(amountCents) || amountCents <= 0) return { error: "Enter a bid amount." };
-  const now = new Date();
-  let passed: { userId: string; title: string } | null = null;
-  try {
-    passed = await db.transaction(async (tx) => {
-      await tx.execute(sql`select id from ${s.lots} where id = ${lotId} for update`);
-      const [lot] = await tx.select().from(s.lots).where(eq(s.lots.id, lotId)).limit(1);
-      if (!lot || lot.status !== "open") throw new OrderError("Bidding on this lot has closed.");
-      if (isHidden(lot, now)) throw new OrderError("This lot isn't listed yet.");
-      if (lot.isArt && !user.isVip) throw new OrderError(ART_LOT_VIP_ONLY);
-      if (now < lot.auctionStartsAt) throw new OrderError("Bidding opens when the live auction starts at the event.");
-      if (now > lot.auctionEndsAt) throw new OrderError("Bidding on this lot has closed.");
-      const [leader] = await tx.select({ userId: s.bids.userId, amountCents: s.bids.amountCents }).from(s.bids)
-        .where(eq(s.bids.lotId, lotId)).orderBy(desc(s.bids.amountCents)).limit(1);
-      const top = leader?.amountCents ?? null;
-      const min = minimumBid(lot, top);
-      if (amountCents < min) throw new OrderError(top ? `The next bid has to be at least ${money(min)}.` : `Bids start at ${money(min)}.`);
-      await tx.insert(s.bids).values({ lotId, userId: user.id, amountCents });
-      // Raising your own leading bid outbids nobody.
-      return leader && leader.userId !== user.id ? { userId: leader.userId, title: lot.title } : null;
-    });
-  } catch (err) {
-    if (err instanceof OrderError) return { error: err.message };
-    throw err;
+  const { error, ok, changed, outbid } = await takeBid(user, lotId, amountCents, form.get("auto") === "on");
+  if (outbid) after(() => tellOutbid(outbid));
+  if (changed) {
+    revalidatePath(`/auctions/${lotId}`);
+    revalidatePath("/auctions");
   }
-  if (passed) {
-    const outbid = { ...passed, lotId, cents: amountCents };
-    after(() => tellOutbid(outbid));
-  }
-  revalidatePath(`/auctions/${lotId}`);
-  revalidatePath("/auctions");
-  return { ok: "Your bid is in." };
+  return error ? { error } : { ok };
 }

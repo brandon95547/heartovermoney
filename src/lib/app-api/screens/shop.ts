@@ -2,6 +2,7 @@
 import "server-only";
 import { z } from "zod";
 import { bySlug, byId, nothing, screen } from "@/lib/app-api/screen";
+import { myBidLimit } from "@/lib/bidding";
 import { getContent } from "@/lib/content";
 import { getUser } from "@/lib/dal";
 import { readGuestCart } from "@/lib/guest-cart";
@@ -61,7 +62,8 @@ export const shop = {
     const [score, mine, unpaidOrder] = await Promise.all([
       getScoreboard(found.event), user ? myTopBids(user.id) : null, user ? getUnpaidWin(lot.id, user.id) : null,
     ]);
-    return { lot, fundedPercent: score.fundedPercent, myTopCents: mine?.get(lot.id), unpaidOrder };
+    const myLimitCents = user ? await myBidLimit(lot.id, user.id) : null;
+    return { lot, fundedPercent: score.fundedPercent, myTopCents: mine?.get(lot.id), myLimitCents, unpaidOrder };
   }),
   searchProducts: screen(z.object({ q: term, type: z.enum(["art", "merch", "shoes"]).optional(), available: z.literal("1").optional() }),
     ({ q, type, available }) => search(q, { type, available: !!available })),

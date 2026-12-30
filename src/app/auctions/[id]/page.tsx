@@ -10,7 +10,8 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { Gallery } from "@/components/gallery";
 import { LotActions } from "@/components/shop-forms";
 import { PageHeader, ProgressBar, Skeleton, buttonClass } from "@/components/ui";
-import { PHASE_TITLE, bidPrice, bidStanding, canBidOn, lotPhase, minimumBid, refreshSeconds, lotNote } from "@/lib/auctions";
+import { LATE_BID_NOTE, PHASE_TITLE, bidPrice, bidStanding, canBidOn, lotPhase, minimumBid, refreshSeconds, lotNote } from "@/lib/auctions";
+import { myBidLimit } from "@/lib/bidding";
 import { getUser } from "@/lib/dal";
 import { dayAndTime, eventDate, money, timeLeft } from "@/lib/format";
 import { withNext } from "@/lib/next-path";
@@ -57,6 +58,7 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
   const here = `/auctions/${lot.id}`;
   const standing = phase === "live" ? bidStanding(myBids?.get(lot.id), lot.topBidCents) : null;
   const note = lotNote(lot, phase, user);
+  const limit = standing === "leading" && user ? await myBidLimit(lot.id, user.id) : null;
 
   // One box around it all, so the bar with the buttons can stick from the top of the page down.
   return (
@@ -94,11 +96,12 @@ async function Lot({ params }: { params: PageProps<"/auctions/[id]">["params"] }
               </span>
             </p>}
             {lot.bidCount > 0 && <p className="text-muted">{lot.bidCount} bid{lot.bidCount === 1 ? "" : "s"}</p>}
+            {live && <p className="text-balance text-muted">{LATE_BID_NOTE}</p>}
           </div>
         </div>
         <p role="status" className="empty:hidden">
           {standing === "outbid" && <span className="block rounded-md bg-[#fdecea] p-3 text-sm font-semibold text-alert">You&apos;ve been outbid. The current bid is {money(price.cents, { cents: true })}.</span>}
-          {standing === "leading" && <span className="block rounded-md bg-go/10 p-3 text-sm font-semibold text-go">You&apos;re the highest bidder.</span>}
+          {standing === "leading" && <span className="block rounded-md bg-go/10 p-3 text-sm font-semibold text-go">You&apos;re the highest bidder.{limit && ` We'll bid for you up to ${money(limit)}.`}</span>}
         </p>
       </div>
       {unpaid ? (

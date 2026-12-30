@@ -54,7 +54,8 @@ export function timeLeft(until: Date, now: Date = new Date()): string {
   const m = Math.floor(s / 60);
   if (d) return `${d}d ${h}h`;
   if (h) return `${h}h ${m}m`;
-  return `${m}m`;
+  // The seconds matter at the end of an auction, where a late bid adds time.
+  return m < 5 ? `${m}m ${s % 60}s` : `${m}m`;
 }
 
 export const kindLabel: Record<string, string> = {

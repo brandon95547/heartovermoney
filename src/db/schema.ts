@@ -229,6 +229,9 @@ export const bids = pgTable("bids", {
   lotId: uuid("lot_id").notNull().references(() => lots.id, { onDelete: "cascade" }),
   userId: uuid("user_id").notNull().references(() => users.id),
   amountCents: integer("amount_cents").notNull(),
+  // The most this bidder said they'd pay, which the site bids up to for them; empty when they
+  // bid the exact amount. Only ever shown to the bidder.
+  maxCents: integer("max_cents"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("bids_lot").on(t.lotId)]);
 

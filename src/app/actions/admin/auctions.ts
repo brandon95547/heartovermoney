@@ -2,7 +2,7 @@
 
 // Auction lots: scheduling them, removing a bid that shouldn't stand (a winner who backs out,
 // a mistake), and closing a lot: sold to the highest bid still standing, or closed unsold.
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db, schema as s } from "@/db";
 import type { AdminState } from "@/components/admin-form";
@@ -74,7 +74,11 @@ export async function removeBid(_: AdminState, form: FormData): Promise<AdminSta
       .from(s.bids).innerJoin(s.users, eq(s.users.id, s.bids.userId)).innerJoin(s.lots, eq(s.lots.id, s.bids.lotId)).where(eq(s.bids.id, id)).limit(1);
     if (!bid) throw new AdminError("That bid no longer exists.");
     if (bid.status !== "open") throw new AdminError("The lot is closed; its bids stay on record.");
-    await db.delete(s.bids).where(eq(s.bids.id, id));
+    // Removing a bid withdraws its bidder's highest bid too, from their earlier bids on the lot.
+    await db.transaction(async (tx) => {
+      const [gone] = await tx.delete(s.bids).where(eq(s.bids.id, id)).returning({ userId: s.bids.userId });
+      if (gone) await tx.update(s.bids).set({ maxCents: null }).where(and(eq(s.bids.lotId, bid.lotId), eq(s.bids.userId, gone.userId)));
+    });
     await audit(admin.id, `removed @${bid.username}'s ${money(bid.amountCents)} bid on`, bid.title, reason);
     refreshSite();
     return { ok: "Removed." };

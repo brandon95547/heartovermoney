@@ -120,6 +120,13 @@
       "when": 1798523606272,
       "tag": "0016_email_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798653250636,
+      "tag": "0017_bid_limits",
+      "breakpoints": true
     }
   ]
 }

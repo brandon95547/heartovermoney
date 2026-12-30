@@ -67,7 +67,7 @@ time, so set it when building for a server (`docker-compose.prod.yml` passes it 
 | Area | Pages |
 | --- | --- |
 | Products | Home (`/`, open to everyone), artwork (`/art/[slug]`), artists with Follow (`/artists/[slug]`), collections (`/cities`, `/cities/[slug]`), cart and checkout, order confirmation |
-| Auctions | All lots by phase (`/auctions`), and a lot (`/auctions/[id]`): VIP early Buy Now before the event, then live bidding. A lot is an art piece or a sponsor's donated item, and shows from its listing time. `/auction/[id]` redirects there |
+| Auctions | All lots by phase (`/auctions`), and a lot (`/auctions/[id]`): VIP early Buy Now before the event, then live bidding, with a highest bid set ahead if wanted; a bid in the last 2 minutes adds time. A lot is an art piece or a sponsor's donated item, and shows from its listing time. `/auction/[id]` redirects there |
 | The next event | `/events`, the link on the cards handed out: sign in, pick the collector card you'll get at the door, the Joker's game (timed on the server), a line about yourself (with a VIP upgrade for non-VIPs), then the door or the mail, and a QR code for the door |
 | Events | Overview (with the contract's terms and documents), Details (Tonight's Scoreboard), photo wall (share, download), posting a photo, food and drink from each vendor, Tickets (`/events/[slug]/tickets`) |
 | Tickets | General admission, whose price goes up as the event nears (by default $20 at 90 days out, $30 at 60, $60 at 30), and VIP early entry ($100). Each ticket has a QR code for the door. A partner's giveaway (`/giveaways/[slug]`, e.g. Super Taco's 200 cards) gives the first people to claim a free VIP early entry, then offers the tickets |

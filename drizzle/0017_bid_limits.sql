@@ -1,0 +1,1 @@
+ALTER TABLE "bids" ADD COLUMN "max_cents" integer;

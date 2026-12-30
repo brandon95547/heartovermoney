@@ -1,3 +1,5 @@
+import { money } from "@/lib/format";
+
 // Where an auction lot stands, for its page and the Auctions list:
 //   early   before the event, with a Buy Now price VIPs can take
 //   preview before the event, no Buy Now: look now, bid at the live auction
@@ -36,6 +38,47 @@ export const isHidden = (lot: { listedAt: Date | null }, now: Date = new Date())
 export function minimumBid(lot: { startingBidCents: number }, topBidCents: number | null): number {
   if (!topBidCents) return lot.startingBidCents;
   return topBidCents + (topBidCents < 100_000 ? 2_500 : 5_000);
+}
+
+// A bid that lands this close to the end moves the end to this long after the bid, so nobody
+// wins by bidding in the last second.
+export const LATE_BID_MS = 2 * 60_000;
+export const LATE_BID_NOTE = `A bid in the last ${LATE_BID_MS / 60_000} minutes adds time.`;
+
+// The bid in the lead, and the most its bidder said they'd pay (none when they bid that exact sum).
+export type Leader = { userId: string; cents: number; maxCents: number | null };
+export type NewBid = { userId: string; amountCents: number; maxCents: number | null };
+export type BidOutcome =
+  | { error: string }
+  // `bids` are the ones to record; `limit` is a leader's new highest bid, which moves no price.
+  // `beaten`: someone's highest bid was already as much or more, so the bidder doesn't lead.
+  | { bids: NewBid[]; limit?: number; beaten: boolean };
+
+// What one offer does to a lot. `auto` makes the offer the bidder's highest bid: only the least
+// that leads is bid now, and more as others bid, up to the offer. Otherwise the offer is bid as it
+// stands. Equal highest bids go to the one that was set first.
+export function resolveBid(lot: { startingBidCents: number }, leader: Leader | null, userId: string, offerCents: number, auto: boolean): BidOutcome {
+  const top = leader?.cents ?? null;
+  const min = minimumBid(lot, top);
+  const limit = leader ? Math.max(leader.cents, leader.maxCents ?? 0) : 0;
+  const mine = leader?.userId === userId;
+  if (mine && auto) {
+    return offerCents > limit ? { bids: [], limit: offerCents, beaten: false } : { error: `Your highest bid is already ${money(limit)}.` };
+  }
+  if (offerCents < min) return { error: top ? `The next bid has to be at least ${money(min)}.` : `Bids start at ${money(min)}.` };
+  const bid = (amountCents: number, maxCents: number | null = null): NewBid => ({ userId, amountCents, maxCents: maxCents !== null && maxCents > amountCents ? maxCents : null });
+  if (!leader) return { bids: [bid(auto ? min : offerCents, auto ? offerCents : null)], beaten: false };
+  if (mine) return { bids: [bid(offerCents, limit)], beaten: false };
+  // The site's bid for the leader, no higher than what they agreed to.
+  const answer = (cents: number): NewBid => ({ userId: leader.userId, amountCents: cents, maxCents: limit });
+  if (offerCents > limit) {
+    const first = limit > leader.cents ? [answer(limit)] : [];
+    const price = auto ? Math.min(offerCents, Math.max(min, minimumBid(lot, limit))) : offerCents;
+    return { bids: [...first, bid(price, auto ? offerCents : null)], beaten: false };
+  }
+  // The same sum as the leader's highest: theirs was first, so only theirs is recorded.
+  if (offerCents === limit) return { bids: [answer(limit)], beaten: true };
+  return { bids: [bid(offerCents), answer(Math.min(limit, minimumBid(lot, offerCents)))], beaten: true };
 }
 
 // Who may bid once the live auction opens: VIPs on art lots, anyone signed in on the rest.
